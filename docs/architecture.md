@@ -1,24 +1,25 @@
+
 # FlowForge Architecture
 
 ## Overview
 
 FlowForge is a workflow orchestration and background job processing platform.
 
-A workflow contains jobs and dependencies between those jobs. A job becomes ready when its dependencies complete successfully, while independent jobs can eventually run in parallel.
+A workflow represents a process or objective accomplished through a collection of jobs. Dependencies determine the order in which jobs execute, while independent jobs can run in parallel.
 
-The project starts with a simple layered architecture. Messaging, distributed workers, caching and other infrastructure are added only when needed.
+FlowForge follows a layered architecture with a separate Worker Service for background processing. Messaging, caching and distributed execution will be introduced as the platform develops.
 
 ## Solution Structure
 
-```
+```text
 FlowForge/
 ├── docs/
 │   ├── architecture.md
 │   ├── decisions.md
 │   └── development/
 │       ├── 001-project-foundation.md
+│       ├── 002-workflow-model.md
 │       └── CHANGELOG.md
-│
 ├── src/
 │   ├── FlowForge.Api
 │   ├── FlowForge.Application
@@ -27,250 +28,359 @@ FlowForge/
 │   ├── FlowForge.Interface
 │   ├── FlowForge.Models
 │   └── FlowForge.Worker
-│
 ├── tests/
 │   ├── FlowForge.IntegrationTests
 │   └── FlowForge.UnitTests
-│
 ├── .gitignore
 ├── FlowForge.slnx
-└── LICENSE.txt
+├── LICENSE.txt
+└── README.md
 ```
 
 ## Projects
 
 ### FlowForge.Api
 
-ASP.NET Core Web API and HTTP entry point.
+The ASP.NET Core Web API provides the HTTP entry point to FlowForge.
 
-Contains:
+Its responsibilities include:
 
 - Controllers
 - Middleware
-- OpenAPI configuration
+- OpenAPI and Swagger
 - Dependency registration
-- Authentication and authorisation later
+- Authentication and authorisation
 
-Controllers should remain thin and delegate work to services.
+Controllers delegate application logic to services.
 
 ### FlowForge.Models
 
-Contains models shared across the application.
-
-Includes:
+Contains entities, entity configurations and shared application models.
 
 - Entities
-- Requests
-- Responses
+- Configurations
+- DTOs
 - Enums
 - Common models
 
-Initial workflow entities:
+Requests and responses are organised under `Dtos/Requests` and `Dtos/Responses`.
 
-- `WorkflowDefinition`
-- `JobDefinition`
-- `JobDependency`
+Entity configurations define database mappings, property constraints, indexes and relationships using the EF Core Fluent API.
+
+FlowForge.Models has no dependencies on other FlowForge projects.
 
 ### FlowForge.Interface
 
-Contains interfaces used across the application.
-
-Examples:
+Contains contracts shared across the application.
 
 - Service interfaces
 - Repository interfaces
 - Unit of Work interface
-- Infrastructure abstractions when required
+- Infrastructure abstractions
 
 ### FlowForge.Application
 
-Contains service implementations and application logic.
+Contains application services and workflow logic.
 
-Examples:
-
-- Workflow creation
-- Workflow validation
-- Workflow execution later
-- Job coordination later
+Its responsibilities include workflow management, validation, execution coordination and job scheduling.
 
 ### FlowForge.Data
 
-Contains database and persistence code.
+Handles database access and persistence using Entity Framework Core and SQL Server.
 
-Includes:
+Its responsibilities include:
 
-- Entity Framework Core
-- SQL Server
-- `DbContext`
-- Entity configurations
+- Database context
+- Database connection management
 - Repository implementations
-- Unit of Work implementation
+- Unit of Work
+- Transactions
 - Database migrations
+
+Entity configurations are maintained in FlowForge.Models and applied through the database context.
 
 ### FlowForge.Infrastructure
 
-Contains integrations with external infrastructure.
+Handles integrations with external services and infrastructure.
 
-Examples later include:
+Planned integrations include:
 
 - RabbitMQ
 - Redis
 - OpenTelemetry
 - External APIs
-- File or storage integrations
+- File and storage services
 
-Database persistence is kept in `FlowForge.Data`.
+Database persistence remains in FlowForge.Data.
 
 ### FlowForge.Worker
 
-.NET Worker Service that runs independently from the API.
+The Worker Service runs independently from the API and handles background job execution.
 
-Its responsibility is to execute background jobs.
-
-Later it will handle:
+Its planned responsibilities include:
 
 - Consuming job messages
 - Resolving job handlers
 - Executing jobs
-- Cancellation
-- Reporting job success or failure
+- Handling cancellation
+- Reporting execution results
 
-### Tests
+### FlowForge.UnitTests
 
-`FlowForge.UnitTests` contains unit tests for application and workflow logic.
+Contains unit tests for application services, workflow validation and other isolated application logic.
 
-`FlowForge.IntegrationTests` contains tests that require real application or infrastructure components.
+### FlowForge.IntegrationTests
 
-Testcontainers will be used for infrastructure-dependent tests when required.
+Contains integration tests for database operations, API behaviour and infrastructure components.
+
+Testcontainers will provide isolated infrastructure for tests that require services such as SQL Server and RabbitMQ.
 
 ## Application Flow
 
-The main application flow is:
+The planned application flow separates HTTP requests, application logic and persistence.
 
-```
-Controller
-    ↓
-Service Interface
-    ↓
-Service Implementation
-    ↓
-Unit of Work / Repository
-    ↓
-FlowForge.Data
-    ↓
-EF Core
-    ↓
-SQL Server
+```mermaid
+flowchart TD
+    A[Controller] --> B[Service Interface]
+    B --> C[Service Implementation]
+    C --> D[Unit of Work / Repository]
+    D --> E[FlowForge.Data]
+    E --> F[Entity Framework Core]
+    F --> G[(SQL Server)]
 ```
 
-Background processing will later follow:
+Background processing will follow a separate execution flow.
 
-```
-Application
-    ↓
-RabbitMQ
-    ↓
-FlowForge.Worker
-    ↓
-Job Handler
+```mermaid
+flowchart LR
+    A[Application] --> B[RabbitMQ]
+    B --> C[FlowForge.Worker]
+    C --> D[Job Handler]
 ```
 
-## Initial Workflow Model
+The API handles incoming requests, while the Worker executes background jobs independently.
 
-A workflow contains multiple jobs. Job dependencies describe the relationship between those jobs.
+## Workflow Model
 
+The workflow model consists of three entities.
+
+| Entity | Responsibility |
+| --- | --- |
+| WorkflowDefinition | Represents a workflow |
+| JobDefinition | Represents a task within a workflow |
+| JobDependency | Represents a prerequisite relationship between jobs |
+
+Each job belongs to a workflow and has a unique key within that workflow.
+
+A job can have multiple prerequisites and can also serve as a prerequisite for other jobs.
+
+### Entity Relationship Diagram
+
+```mermaid
+erDiagram
+    WorkflowDefinition ||--o{ JobDefinition : contains
+    JobDefinition ||--o{ JobDependency : dependent
+    JobDefinition ||--o{ JobDependency : prerequisite
+
+    WorkflowDefinition {
+        string Id PK
+        string Name
+        string Description
+        bool Active
+        datetimeoffset CreatedAt
+        datetimeoffset UpdatedAt
+    }
+
+    JobDefinition {
+        string Id PK
+        string WorkflowDefinitionId FK
+        string Key
+        string Name
+        string Description
+        string JobType
+        string Configuration
+        datetimeoffset CreatedAt
+        datetimeoffset UpdatedAt
+    }
+
+    JobDependency {
+        long Id PK
+        string JobDefinitionId FK
+        string DependsOnJobDefinitionId FK
+    }
 ```
-WorkflowDefinition
-       |
-       | 1 : many
-       v
-JobDefinition
 
-JobDefinition ── JobDependency ── JobDefinition
+### Class Diagram
+
+```mermaid
+classDiagram
+    class WorkflowDefinition {
+        +string Id
+        +string Name
+        +string? Description
+        +bool Active
+        +DateTimeOffset CreatedAt
+        +DateTimeOffset? UpdatedAt
+        +ICollection~JobDefinition~ JobDefinitions
+    }
+
+    class JobDefinition {
+        +string Id
+        +string WorkflowDefinitionId
+        +string Key
+        +string Name
+        +string? Description
+        +string JobType
+        +string? Configuration
+        +DateTimeOffset CreatedAt
+        +DateTimeOffset? UpdatedAt
+        +WorkflowDefinition WorkflowDefinition
+        +ICollection~JobDependency~ Dependencies
+        +ICollection~JobDependency~ Dependents
+    }
+
+    class JobDependency {
+        +long Id
+        +string JobDefinitionId
+        +string DependsOnJobDefinitionId
+        +JobDefinition JobDefinition
+        +JobDefinition DependsOnJobDefinition
+    }
+
+    WorkflowDefinition "1" --> "0..*" JobDefinition : JobDefinitions
+    JobDefinition "1" --> "0..*" JobDependency : Dependencies
+    JobDefinition "1" --> "0..*" JobDependency : Dependents
 ```
 
-Example:
+### Workflow Flow Diagram
 
+The following example illustrates the intended execution of a document processing workflow.
+
+```mermaid
+flowchart TD
+    A[Validate Document] --> B[Extract Content]
+
+    B --> C[Classify Document]
+    B --> D[Generate Summary]
+    B --> E[Extract Metadata]
+
+    C --> F[Index Document]
+    D --> F
+    E --> F
+
+    F --> G[Send Notification]
 ```
-        B
-       /
-A ----
-       \
-        C
-```
 
-`B` depends on `A`.
+Classification, summarisation and metadata extraction can run independently after content extraction.
 
-`C` depends on `A`.
+Indexing depends on all three jobs, while notification depends on successful indexing.
+
+Workflow definitions describe what is executed. Future execution records will track individual workflow runs, job states, attempts and failures.
+
+Further details are available in the [Workflow Model](development/002-workflow-model.md).
+
+## Database Persistence
+
+FlowForge uses SQL Server with Entity Framework Core.
+
+Every table has its own primary key named `Id`. Major entities use string GUIDs, while smaller internal records and relationship entities use numeric identifiers.
+
+The workflow entity configurations define:
+
+- Primary keys
+- Foreign keys
+- Property constraints
+- Unique indexes
+- Restricted deletion
+- Self-dependency prevention
+
+Database connections, context registration, migrations and persistence operations belong to FlowForge.Data.
+
+The entity configurations are implemented, while database infrastructure and migrations are pending.
 
 ## Failure Handling
 
-FlowForge handles failures based on where they occur.
+FlowForge distinguishes between application, database and background execution failures.
 
-```
-Failure Handling
+The planned failure handling approach is:
 
-FlowForge will handle failures according to their type.
+| Failure | Handling |
+| --- | --- |
+| Application validation | Result<T> |
+| Unexpected exception | Global exception handling and logging |
+| Database operation failure | Transaction rollback |
+| Transient job failure | Retry with backoff |
+| Permanent job failure | Mark job as failed |
+| Repeated message failure | Dead-letter queue |
+| Worker crash | Recovery or requeue |
+| Duplicate message | Idempotency |
+| Database and message consistency | Transactional outbox |
 
-Application validation       -> Result<T>
-Unexpected application error -> Global exception handling and logging
-Database operation failure   -> Transaction rollback
-Transient job failure        -> Retry with backoff
-Permanent job failure        -> Mark job as failed
-Repeated message failure     -> Dead-letter queue
-Worker crash                 -> Recovery or requeue
-Duplicate message            -> Idempotency
-Database/message consistency -> Transactional outbox
-```
-
-Dependent jobs only run when all required dependencies complete successfully.
+Dependent jobs only become ready when all their prerequisites complete successfully.
 
 Cancellation is tracked separately from failure.
 
-## Documentation
-
-- `architecture.md` describes the current system structure.
-- `decisions.md` records important technical decisions and why they were made.
-- `development/` contains implementation notes for completed milestones or features.
-- `development/CHANGELOG.md` provides a concise history of notable project changes.
-
 ## Project Dependencies
 
-The FlowForge projects follow a one-way dependency direction.
+FlowForge follows a one-way project dependency structure.
 
+```mermaid
+flowchart TD
+    API[FlowForge.Api]
+    Worker[FlowForge.Worker]
+    Application[FlowForge.Application]
+    Interface[FlowForge.Interface]
+    Data[FlowForge.Data]
+    Infrastructure[FlowForge.Infrastructure]
+    Models[FlowForge.Models]
+
+    API --> Application
+    API --> Interface
+    API --> Data
+    API --> Infrastructure
+    API --> Models
+
+    Worker --> Application
+    Worker --> Interface
+    Worker --> Data
+    Worker --> Infrastructure
+    Worker --> Models
+
+    Application --> Interface
+    Application --> Models
+
+    Data --> Interface
+    Data --> Models
+
+    Infrastructure --> Interface
+
+    Interface --> Models
 ```
-FlowForge.Models
-    └── no project references
 
-FlowForge.Interface
-    └── FlowForge.Models
-
-FlowForge.Application
-    ├── FlowForge.Interface
-    └── FlowForge.Models
-
-FlowForge.Data
-    ├── FlowForge.Interface
-    └── FlowForge.Models
-
-FlowForge.Infrastructure
-    └── FlowForge.Interface
-
-FlowForge.Api
-    ├── FlowForge.Application
-    ├── FlowForge.Interface
-    ├── FlowForge.Data
-    ├── FlowForge.Infrastructure
-    └── FlowForge.Models
-
-FlowForge.Worker
-    ├── FlowForge.Application
-    ├── FlowForge.Interface
-    ├── FlowForge.Data
-    ├── FlowForge.Infrastructure
-    └── FlowForge.Models
-```
-
-`FlowForge.Api` and `FlowForge.Worker` act as composition roots and can reference the concrete projects required to configure and run the application.
+FlowForge.Api and FlowForge.Worker act as composition roots. They configure the services and infrastructure required by their respective processes.
 
 Application projects do not depend on the API.
+
+## Current Implementation
+
+The current implementation includes:
+
+- Solution and project structure
+- Project references
+- ASP.NET Core API foundation
+- OpenAPI and Swagger configuration
+- Worker Service foundation
+- Workflow entities
+- Entity configurations
+
+Database infrastructure, repositories, application services, workflow validation and background execution will be introduced in subsequent milestones.
+
+## Documentation
+
+| Document | Description |
+| --- | --- |
+| [Architecture](architecture.md) | System structure and component relationships |
+| [Design Decisions](decisions.md) | Technical decisions and their reasoning |
+| [Project Foundation](development/001-project-foundation.md) | Initial solution setup |
+| [Workflow Model](development/002-workflow-model.md) | Workflow entities and relationships |
+| [Changelog](development/CHANGELOG.md) | Development history |
