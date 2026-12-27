@@ -1,293 +1,343 @@
+
 # FlowForge Design Decisions
 
 ## Layered Architecture
 
-### Decision
+FlowForge follows a layered architecture with thin controllers, interface-driven services, repositories and a Unit of Work.
 
-Use a layered architecture with thin controllers and interface-driven services.
-
-```
-Controller
-    ↓
-Interface
-    ↓
-Service
-    ↓
-Unit of Work / Repository
-    ↓
-Data
+```mermaid
+flowchart TD
+    A[Controller] --> B[Service Interface]
+    B --> C[Service Implementation]
+    C --> D[Unit of Work / Repository]
+    D --> E[Database Context]
+    E --> F[(SQL Server)]
 ```
 
-### Reason
+This separates HTTP handling, application logic and persistence, making the application easier to maintain and test.
 
-This keeps HTTP, application logic and persistence concerns separated.
+## Simple Application Architecture
 
-It also follows the architecture style I already use in .NET projects, which keeps the codebase consistent and easier to maintain.
+FlowForge consists of an ASP.NET Core Web API and an independent .NET Worker Service.
 
----
+The initial architecture avoids microservices and unnecessary infrastructure. Additional service boundaries will only be introduced when there is a clear requirement.
 
-## Keep the Initial Architecture Simple
+This keeps the focus on workflow orchestration, job execution and reliable background processing.
 
-### Decision
+## SQL Server and Entity Framework Core
 
-Start with one application and an independent Worker Service.
+SQL Server is the relational database for FlowForge, with Entity Framework Core handling database access and persistence.
 
-Microservices and additional service boundaries will only be introduced if a clear requirement appears.
+Workflows, jobs, dependencies and execution records require reliable relationships, transactions, constraints and concurrency control.
 
-### Reason
-
-FlowForge already introduces enough complexity through workflows, background jobs, messaging and workers.
-
-Starting with microservices would add deployment, networking and service coordination problems before the core workflow engine is working.
-
-The project should remain simple enough to build and finish.
-
----
-
-## SQL Server
-
-### Decision
-
-Use SQL Server with Entity Framework Core for persistence.
-
-### Reason
-
-FlowForge needs relational data, transactions, constraints, concurrency support and reliable persistence.
-
-SQL Server provides these requirements and fits naturally with the .NET and EF Core stack.
-
-There is currently no requirement that justifies introducing another relational database.
-
----
-
-## Separate Data from Infrastructure
-
-### Decision
-
-`FlowForge.Data` contains database and persistence code:
-
-- DbContext
-- EF Core configuration
-- Repositories
-- Unit of Work
-- Migrations
-
-`FlowForge.Infrastructure` contains non-database infrastructure such as:
-
-- Messaging
-- Caching
-- Observability
-- External services
-- File or storage integrations
-
-### Reason
-
-Persistence and external infrastructure have different responsibilities.
-
-Keeping them separate prevents `FlowForge.Infrastructure` from becoming a large project containing unrelated technical concerns.
-
-It also makes the database layer easier to understand and test independently.
-
----
-
-## Identifier Strategy
-
-### Decision
-
-Use string GUIDs for major entities.
-
-```
-public string Id { get; set; } = Guid.NewGuid().ToString();
-```
-
-Examples:
-
-- `WorkflowDefinition`
-- `JobDefinition`
-- `WorkflowExecution`
-- `JobExecution`
-
-Use `long` for small internal records where a globally unique identifier is unnecessary.
-
-Use composite keys for relationship tables where appropriate.
-
-### Reason
-
-Major FlowForge identifiers may move between the API, database, RabbitMQ and Worker processes.
-
-GUIDs can be generated independently without relying on the database.
-
-Using them as strings also keeps the identifier format simple across .NET and future services written in other languages.
-
-Small internal records do not need this flexibility, so numeric IDs can remain simpler where appropriate.
-
----
+SQL Server provides these capabilities and integrates naturally with the .NET ecosystem.
 
 ## Models
 
-### Decision
+Entities, entity configurations, DTOs, enums and common models are maintained in FlowForge.Models.
 
-Keep entities, requests, responses, enums and common models in `FlowForge.Models`.
-
-### Reason
-
-These types are shared across multiple layers.
-
-Keeping them in one project avoids coupling them to the API or persistence layer and follows the structure used in my existing .NET projects.
-
----
-
-## Generic Workflow Engine
-
-### Decision
-
-Keep FlowForge independent of a specific business domain.
-
-The engine understands:
-
-- Workflows
-- Jobs
-- Dependencies
-- Executions
-- Failures
-- Retries
-
-Specific job behaviour is implemented separately.
-
-### Reason
-
-FlowForge should be able to execute different kinds of workflows without changing the core engine.
-
-For example, the same engine could later support:
-
-- Data processing
-- Report generation
-- Notifications
-- Document processing
-- Order-processing demonstrations
-
-The workflow engine only needs to understand how jobs relate and execute.
-
----
-
-## Worker Service
-
-### Decision
-
-Use a separate .NET Worker Service for background job execution.
-
-The API and Worker run as separate processes.
-
-### Reason
-
-Long-running and background work should not depend on an HTTP request remaining open.
-
-A separate Worker also allows background processing to run independently from the API and makes it possible to scale workers separately later.
-
----
-
-## Job Handlers
-
-### Decision
-
-Executable job types use job handlers.
-
-```
-JobType
-   ↓
-JobHandler
+```text
+FlowForge.Models/
+├── Configurations/
+├── Dtos/
+│   ├── Requests/
+│   └── Responses/
+├── Entities/
+├── Enums/
+└── Common/
 ```
 
-A handler may call an application service when additional business logic is required.
+Entity configurations are separated from entity classes and use the EF Core Fluent API.
 
-### Reason
+Keeping configurations alongside their corresponding entities makes database mappings, constraints and relationships easier to maintain.
 
-The workflow engine should decide when a job runs without knowing how every type of job is implemented.
+FlowForge.Models does not depend on other FlowForge projects or the SQL Server provider.
 
-Handlers separate job execution behaviour from workflow orchestration and make new job types easier to add.
+## Data and Infrastructure Separation
 
----
+FlowForge.Data is responsible for database access and persistence.
 
-## RabbitMQ
+Its responsibilities include:
 
-### Decision
+- Database context
+- Database connection management
+- Repository implementations
+- Unit of Work
+- Transactions
+- Database migrations
 
-RabbitMQ will be introduced when FlowForge begins sending work to independent workers.
+FlowForge.Infrastructure handles external integrations such as messaging, caching, observability and external services.
 
-It will not be part of the initial workflow-definition and persistence work.
+Separating these responsibilities keeps database operations independent of other infrastructure concerns.
 
-### Reason
+## Identifier Strategy
 
-RabbitMQ solves communication between separate processes.
+Every database table has its own primary key named `Id`.
 
-Before distributed background execution is implemented, it does not solve a problem we currently have.
+Major entities use string GUIDs.
 
-Delaying it keeps the first implementation simpler and allows the workflow model to be tested before distributed messaging is introduced.
-
----
-
-## Workflow Validation
-
-### Decision
-
-Keep workflow validation in `FlowForge.Application`.
+```csharp
+public string Id { get; set; } = Guid.NewGuid().ToString();
+```
 
 Examples include:
 
-- Unique job keys
-- Existing dependency references
+- WorkflowDefinition
+- JobDefinition
+- WorkflowExecution
+- JobExecution
+
+GUIDs allow identifiers to be generated independently and shared between the API, database, messaging system and Worker.
+
+Smaller internal records and relationship entities use numeric identifiers where distributed identification is unnecessary.
+
+```csharp
+public long Id { get; set; }
+```
+
+JobDependency is an example of a relationship entity with a numeric identifier.
+
+Composite unique indexes and alternate keys enforce additional constraints without replacing the primary Id.
+
+## Generic Workflow Engine
+
+FlowForge is independent of any specific business domain.
+
+The engine manages workflows, jobs, dependencies, executions, failures and retries without implementing domain-specific job behaviour.
+
+The same engine can support different processes, including:
+
+- Document processing
+- Customer onboarding
+- Financial report generation
+- Data processing
+- Notification delivery
+
+Specific job behaviour is handled separately through job handlers.
+
+## Workflow Model
+
+WorkflowDefinition represents a process or objective.
+
+JobDefinition represents an individual task within that workflow.
+
+JobDependency represents a prerequisite relationship between two jobs.
+
+### Entity Relationship Diagram
+
+```mermaid
+erDiagram
+    WorkflowDefinition ||--o{ JobDefinition : contains
+    JobDefinition ||--o{ JobDependency : dependent
+    JobDefinition ||--o{ JobDependency : prerequisite
+
+    WorkflowDefinition {
+        string Id PK
+        string Name
+        string Description
+        bool Active
+        datetimeoffset CreatedAt
+        datetimeoffset UpdatedAt
+    }
+
+    JobDefinition {
+        string Id PK
+        string WorkflowDefinitionId FK
+        string Key
+        string Name
+        string Description
+        string JobType
+        string Configuration
+        datetimeoffset CreatedAt
+        datetimeoffset UpdatedAt
+    }
+
+    JobDependency {
+        long Id PK
+        string JobDefinitionId FK
+        string DependsOnJobDefinitionId FK
+    }
+```
+
+### Class Diagram
+
+```mermaid
+classDiagram
+    class WorkflowDefinition {
+        +string Id
+        +string Name
+        +string? Description
+        +bool Active
+        +DateTimeOffset CreatedAt
+        +DateTimeOffset? UpdatedAt
+        +ICollection~JobDefinition~ JobDefinitions
+    }
+
+    class JobDefinition {
+        +string Id
+        +string WorkflowDefinitionId
+        +string Key
+        +string Name
+        +string? Description
+        +string JobType
+        +string? Configuration
+        +DateTimeOffset CreatedAt
+        +DateTimeOffset? UpdatedAt
+        +WorkflowDefinition WorkflowDefinition
+        +ICollection~JobDependency~ Dependencies
+        +ICollection~JobDependency~ Dependents
+    }
+
+    class JobDependency {
+        +long Id
+        +string JobDefinitionId
+        +string DependsOnJobDefinitionId
+        +JobDefinition JobDefinition
+        +JobDefinition DependsOnJobDefinition
+    }
+
+    WorkflowDefinition "1" --> "0..*" JobDefinition : JobDefinitions
+    JobDefinition "1" --> "0..*" JobDependency : Dependencies
+    JobDefinition "1" --> "0..*" JobDependency : Dependents
+```
+
+### Workflow Flow Diagram
+
+```mermaid
+flowchart TD
+    A[Validate Document] --> B[Extract Content]
+
+    B --> C[Classify Document]
+    B --> D[Generate Summary]
+    B --> E[Extract Metadata]
+
+    C --> F[Index Document]
+    D --> F
+    E --> F
+
+    F --> G[Send Notification]
+```
+
+Dependencies allow jobs to execute in the required order while supporting parallel execution of independent jobs.
+
+The workflow model is implemented. Scheduling and execution will be introduced in later milestones.
+
+## Workflow Definitions and Executions
+
+Workflow definitions describe what is executed, while execution records describe what happens during an individual run.
+
+Future execution entities will track job status, attempts, failures and completion timestamps.
+
+Keeping definitions separate from execution records allows the same workflow to run multiple times independently without mixing configuration with runtime state.
+
+## Job Keys and Job Types
+
+Each job has a unique key within its workflow.
+
+The job key identifies a particular task, while JobType identifies the type of operation performed by its handler.
+
+Multiple jobs can use the same job type with different keys and configurations.
+
+For example, a customer onboarding workflow may contain two email jobs.
+
+| Key | JobType |
+| --- | --- |
+| send-welcome-email | SendEmail |
+| send-confirmation-email | SendEmail |
+
+Both jobs can use the same handler while performing different tasks.
+
+## Workflow Validation
+
+Application-level workflow validation belongs to FlowForge.Application.
+
+The planned validation rules include:
+
+- Required workflow and job information
+- At least one job per workflow
+- Unique job keys within a workflow
+- Valid dependency references
+- Dependencies within the same workflow
 - Self-dependency prevention
 - Duplicate dependency prevention
-- Cycle detection
+- Circular dependency prevention
+- Valid job configuration
 
-Database constraints remain in `FlowForge.Data`.
+Database constraints are declared in entity configurations within FlowForge.Models and enforced by SQL Server after migrations are applied.
 
-### Reason
+Unique indexes, foreign keys and self-dependency constraints are already defined in the workflow entity configurations.
 
-These rules describe whether a workflow is valid for the application rather than how the data is represented.
+Application-level validation and cycle detection are pending.
 
-`FlowForge.Models` should contain data structures, while `FlowForge.Application` owns application behaviour and validation.
+## Worker Service
 
----
+Background jobs will execute through a separate .NET Worker Service.
+
+The API and Worker run as independent processes.
+
+This allows long-running jobs to execute without keeping HTTP requests open and makes it possible to scale background processing independently.
+
+## Job Handlers
+
+Job handlers will implement the behaviour associated with each job type.
+
+```mermaid
+flowchart TD
+    A[JobDefinition] --> B[JobType]
+    B --> C[Job Handler]
+    C --> D[Execute Job]
+    D --> E[Execution Result]
+```
+
+The workflow engine determines when a job is ready, while the handler determines how the job is executed.
+
+This separation allows new job types to be introduced without changing the core workflow engine.
+
+## RabbitMQ
+
+RabbitMQ will handle communication between the application and independent workers.
+
+```mermaid
+flowchart LR
+    A[Application] --> B[RabbitMQ]
+    B --> C[Worker]
+    C --> D[Job Handler]
+```
+
+Messaging will be introduced when distributed background execution is implemented.
+
+It is not required for the initial workflow model or database infrastructure.
 
 ## Testing
 
-### Decision
+FlowForge separates unit tests from integration tests.
 
-Use:
+Unit tests cover isolated application logic, workflow validation and dependency analysis.
 
-- Unit tests for application and workflow logic
-- Integration tests for API and infrastructure behaviour
-- Testcontainers for SQL Server, RabbitMQ and other infrastructure when required
+Integration tests cover database operations, API behaviour and infrastructure integrations.
 
-### Reason
-
-Core workflow rules should be fast to test without external dependencies.
-
-Infrastructure behaviour should be tested against real services where possible rather than relying only on mocks.
-
-Testcontainers provides reproducible test infrastructure without requiring developers to manually configure local databases or message brokers.
-
----
+Testcontainers will provide isolated infrastructure for tests that require SQL Server, RabbitMQ or other external services.
 
 ## Failure Handling
 
-### Decision
+FlowForge distinguishes between application, database and background execution failures.
 
-Handle failures based on their type rather than using one generic retry strategy.
+The planned failure handling approach is:
 
-Expected application failures return `Result<T>`. Unexpected exceptions are handled globally and logged.
+| Failure | Handling |
+| --- | --- |
+| Expected application failure | Result<T> |
+| Unexpected exception | Global exception handling and logging |
+| Database operation failure | Transaction rollback |
+| Transient job failure | Retry with backoff |
+| Permanent job failure | Mark job as failed |
+| Repeated message failure | Dead-letter queue |
+| Worker crash | Recovery or requeue |
+| Duplicate message | Idempotency |
+| Database and message consistency | Transactional outbox |
 
-Database operations use transactions where multiple related changes must succeed together.
+Dependent jobs only become ready when all their prerequisites complete successfully.
 
-Background jobs distinguish between transient and permanent failures. Transient failures may be retried with backoff, while permanent failures are marked as failed.
+Cancellation is treated separately from failure.
 
-Later messaging support will include dead-letter handling, idempotency, worker recovery and a transactional outbox.
-
-### Reason
-
-Different failures require different responses.
-
-Retrying validation errors or permanent failures would not help, while transient infrastructure failures may recover on retry.
-
-This approach keeps failure handling predictable and helps prevent inconsistent workflow state or duplicate side effects.
+This approach avoids unnecessary retries, inconsistent workflow state and duplicate side effects.
