@@ -1,9 +1,8 @@
-
 # FlowForge Design Decisions
 
 ## Layered Architecture
 
-FlowForge follows a layered architecture with thin controllers, interface-driven services, repositories and a Unit of Work.
+FlowForge follows a layered architecture. Thin controllers, interface-driven services, repositories and a Unit of Work are planned application components.
 
 ```mermaid
 flowchart TD
@@ -31,6 +30,12 @@ SQL Server is the relational database for FlowForge, with Entity Framework Core 
 Workflows, jobs, dependencies and execution records require reliable relationships, transactions, constraints and concurrency control.
 
 SQL Server provides these capabilities and integrates naturally with the .NET ecosystem.
+
+## Shared database configuration
+
+The API and Worker use the same local configuration loader and SQL Server registration. Each host reads its own settings. The Development `.env` file supplies fallback values, so it cannot override deployment settings.
+
+Configuration is resolved when a scope requests the database context. This keeps the context out of the singleton Worker and avoids creating another service provider during registration. Migrations run explicitly, independently of host startup.
 
 ## Models
 
@@ -61,12 +66,11 @@ Its responsibilities include:
 
 - Database context
 - Database connection management
-- Repository implementations
-- Unit of Work
-- Transactions
 - Database migrations
 
-FlowForge.Infrastructure handles external integrations such as messaging, caching, observability and external services.
+Repository implementations, Unit of Work and transaction management are planned.
+
+FlowForge.Infrastructure currently provides the shared Development configuration loader. Messaging, caching, observability and external services are planned integrations.
 
 Separating these responsibilities keeps database operations independent of other infrastructure concerns.
 
@@ -154,6 +158,7 @@ erDiagram
 
     JobDependency {
         long Id PK
+        string WorkflowDefinitionId FK "Part of both composite foreign keys"
         string JobDefinitionId FK
         string DependsOnJobDefinitionId FK
     }
@@ -190,6 +195,7 @@ classDiagram
 
     class JobDependency {
         +long Id
+        +string WorkflowDefinitionId
         +string JobDefinitionId
         +string DependsOnJobDefinitionId
         +JobDefinition JobDefinition
@@ -265,7 +271,7 @@ The planned validation rules include:
 
 Database constraints are declared in entity configurations within FlowForge.Models and enforced by SQL Server after migrations are applied.
 
-Unique indexes, foreign keys and self-dependency constraints are already defined in the workflow entity configurations.
+The job alternate key is `(WorkflowDefinitionId, Id)`. Both dependency foreign keys share the same workflow ID and reference this key, so a dependency cannot link jobs from different workflows. A check constraint prevents direct self-dependencies, but not cycles involving several jobs.
 
 Application-level validation and cycle detection are pending.
 
@@ -312,11 +318,11 @@ It is not required for the initial workflow model or database infrastructure.
 
 FlowForge separates unit tests from integration tests.
 
-Unit tests cover isolated application logic, workflow validation and dependency analysis.
+Unit tests currently cover connection string construction. Application logic, workflow validation and dependency analysis will be tested as they are implemented.
 
-Integration tests cover database operations, API behaviour and infrastructure integrations.
+Integration tests currently cover database operations, model metadata, configuration and dependency registration. API behaviour and further infrastructure integrations will be tested later.
 
-Testcontainers will provide isolated infrastructure for tests that require SQL Server, RabbitMQ or other external services.
+The SQL Server tests use a separate LocalDB database for each case. This exercises the actual migration and database constraints without touching `FlowForgeDb`. Model tests verify the mappings without connecting to SQL Server.
 
 ## Failure Handling
 

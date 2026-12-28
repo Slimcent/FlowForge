@@ -10,15 +10,13 @@ The project is being built incrementally, with reliability, messaging, observabi
 
 The initial solution structure and architecture are in place.
 
-Current work is focused on the workflow model:
+The workflow model includes `WorkflowDefinition`, `JobDefinition` and `JobDependency`. The API and Worker share a Development configuration loader and each registers a scoped SQL Server context.
 
-- `WorkflowDefinition`
-- `JobDefinition`
-- `JobDependency`
-- `Workflow validation`
-- `DAG cycle detection`
+The `InitialCreate` migration has been applied to the local SQL Server database `FlowForgeDb`. The three application tables are present and there are no pending model changes. See [Database Infrastructure](docs/development/003-database-infrastructure.md) for local setup, migration commands and verification status. Workflow validation and cycle detection are still planned.
 
-Background execution, RabbitMQ, retries and worker coordination will be introduced after the workflow model and persistence are working.
+Local verification on 28-12-2026 completed with 64 passing tests (26 unit and 38 integration), zero failed or skipped tests, and a Release build with zero warnings or errors. The NuGet vulnerability scan reported no vulnerable packages.
+
+Background execution, RabbitMQ, retries and worker coordination remain planned.
 
 ## Tech Stack
 
@@ -29,9 +27,11 @@ Background execution, RabbitMQ, retries and worker coordination will be introduc
 - SQL Server
 - .NET Worker Service
 - xUnit
-- Testcontainers
+- SQL Server LocalDB for integration tests
 
 Planned infrastructure:
+
+- Testcontainers
 
 - RabbitMQ
 - Docker
@@ -47,6 +47,8 @@ FlowForge/
 │   ├── decisions.md
 │   └── development/
 │       ├── 001-project-foundation.md
+│       ├── 002-workflow-model.md
+│       ├── 003-database-infrastructure.md
 │       └── CHANGELOG.md
 │
 ├── src/
@@ -70,7 +72,7 @@ FlowForge/
 
 ## Architecture
 
-FlowForge uses a layered architecture with thin controllers and interface-driven services.
+FlowForge uses a layered architecture. The planned application flow uses thin controllers and interface-driven services.
 
 ```
 Controller
@@ -150,9 +152,11 @@ Contains implementation notes for individual milestones and features.
 
 `docs/development/001-project-foundation.md`
 
-records the work completed while setting up the initial solution, API, Worker Service, tests, repository and documentation.
+Records the work completed while setting up the initial solution, API, Worker Service, tests, repository and documentation.
 
-Future development entries will record important changes, issues encountered, tests performed and the next step.
+[Workflow Model](docs/development/002-workflow-model.md) describes the workflow entities and their relationships.
+
+[Database Infrastructure](docs/development/003-database-infrastructure.md) covers the shared configuration, SQL Server mappings and tests.
 
 ### Changelog
 
@@ -201,18 +205,12 @@ These capabilities will be introduced as the execution engine develops.
 
 ### Workflow Model
 
-- Workflow definitions
-- Job definitions
-- Job dependencies
 - Workflow validation
 - DAG cycle detection
 
 ### Persistence
 
-- SQL Server integration
-- Entity Framework Core mappings
 - Repository and Unit of Work implementations
-- Database migrations
 - Integration tests with SQL Server Testcontainers
 
 ### Workflow Execution

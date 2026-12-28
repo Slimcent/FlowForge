@@ -1,7 +1,29 @@
-
 # FlowForge Changelog
 
-##  Workflow Model
+## 03 - Database Infrastructure (28-12-2026)
+
+### Added
+
+- Shared Development configuration and scoped SQL Server registration for both hosts.
+- Initial migration for workflow definitions, jobs and dependencies.
+- Composite foreign keys that prevent dependencies between workflows.
+- Connection string, configuration, registration, model and LocalDB tests.
+
+### Fixed
+
+- Updated System.Security.Cryptography.Pkcs and System.Security.Cryptography.Xml to 10.0.16 to address reported dependency vulnerabilities.
+
+### Verification
+
+The Release build completed with zero warnings and errors. All 64 tests passed (26 unit and 38 integration), with no failures or skips. The initial migration was applied to local SQL Server and all three application tables were confirmed. There are no pending model changes. The NuGet vulnerability scan reported no vulnerable packages. Both local `.env` files are ignored and untracked.
+
+### Documentation
+
+- [Database Infrastructure](003-database-infrastructure.md)
+
+---
+
+## 02 - Workflow Model
 
 ### Added
 
