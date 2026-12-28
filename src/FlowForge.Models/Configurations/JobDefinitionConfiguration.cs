@@ -48,12 +48,17 @@ public class JobDefinitionConfiguration : IEntityTypeConfiguration<JobDefinition
         builder.Property(x => x.UpdatedAt)
             .IsRequired(false);
 
+        builder.HasAlternateKey(x => new
+        {
+            x.WorkflowDefinitionId,
+            x.Id
+        });
+
         builder.HasIndex(x => new
         {
             x.WorkflowDefinitionId,
             x.Key
-        })
-        .IsUnique();
+        }).IsUnique();
 
         builder.HasOne(x => x.WorkflowDefinition)
             .WithMany(x => x.JobDefinitions)

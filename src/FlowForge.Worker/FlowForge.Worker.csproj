@@ -18,4 +18,9 @@
     <ProjectReference Include="..\FlowForge.Infrastructure\FlowForge.Infrastructure.csproj" />
     <ProjectReference Include="..\FlowForge.Interface\FlowForge.Interface.csproj" />
   </ItemGroup>
+
+  <ItemGroup>
+    <Content Remove=".env" />
+    <None Update=".env" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
+  </ItemGroup>
 </Project>

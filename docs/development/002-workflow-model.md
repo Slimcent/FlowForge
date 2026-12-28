@@ -1,4 +1,3 @@
-
 # Workflow Model
 
 ## Overview
@@ -47,6 +46,7 @@ Represents a prerequisite relationship between two jobs.
 | Property | Type | Description |
 | --- | --- | --- |
 | Id | long | Unique dependency identifier |
+| WorkflowDefinitionId | string | Workflow shared by both jobs |
 | JobDefinitionId | string | Dependent job |
 | DependsOnJobDefinitionId | string | Prerequisite job |
 
@@ -83,6 +83,7 @@ erDiagram
 
     JobDependency {
         long Id PK
+        string WorkflowDefinitionId FK "Part of both composite foreign keys"
         string JobDefinitionId FK
         string DependsOnJobDefinitionId FK
     }
@@ -119,6 +120,7 @@ classDiagram
 
     class JobDependency {
         +long Id
+        +string WorkflowDefinitionId
         +string JobDefinitionId
         +string DependsOnJobDefinitionId
         +JobDefinition JobDefinition
@@ -163,14 +165,17 @@ Entity configurations are maintained in `FlowForge.Models/Configurations` using 
 | Job key uniqueness | Each job key is unique within its workflow |
 | Dependency uniqueness | A dependency cannot be defined twice between the same pair of jobs |
 | Self-dependency | A job cannot depend on itself |
+| Workflow membership | Both jobs must belong to the same workflow |
 | Foreign keys | Jobs and dependencies reference existing records |
 | Restricted deletion | Referenced workflows and jobs cannot be deleted |
 
-These constraints are defined in the entity configurations. They will be applied to SQL Server through database migrations.
+Both dependency references use the job alternate key `(WorkflowDefinitionId, Id)`. A single workflow ID must match both jobs, so a link between different workflows cannot satisfy both foreign keys.
+
+The [database infrastructure](003-database-infrastructure.md) milestone includes these constraints in the initial migration, applied locally on 28-12-2026. SQL Server integration tests verified the relevant constraint enforcement.
 
 ## Workflow Validation
 
-The application layer will validate workflow definitions, including circular dependencies, cross-workflow dependencies, job configuration and the presence of at least one job.
+The database check prevents direct self-dependencies. The application layer will check for cycles involving several jobs, validate job configuration and require at least one job per workflow.
 
 ## Workflow Execution
 
