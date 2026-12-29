@@ -2,7 +2,7 @@
 
 ## Layered Architecture
 
-FlowForge follows a layered architecture. Thin controllers, interface-driven services, repositories and a Unit of Work are planned application components.
+FlowForge follows a layered architecture. The data layer provides repositories and a Unit of Work. Thin controllers and interface-driven services will use them as application features are introduced.
 
 ```mermaid
 flowchart TD
@@ -68,7 +68,9 @@ Its responsibilities include:
 - Database connection management
 - Database migrations
 
-Repository implementations, Unit of Work and transaction management are planned.
+Repository and Unit of Work contracts sit alongside their implementations in `FlowForge.Data`. One Unit of Work shares a context across repositories in a scope, so a transaction can cover changes to more than one entity type. Explicit transaction scopes roll back if the caller does not commit.
+
+The [repository and Unit of Work](development/004-repository-unit-of-work.md) notes describe the different save behaviours and the caller-supplied SQL Server lock names.
 
 FlowForge.Infrastructure currently provides the shared Development configuration loader. Messaging, caching, observability and external services are planned integrations.
 
@@ -318,11 +320,11 @@ It is not required for the initial workflow model or database infrastructure.
 
 FlowForge separates unit tests from integration tests.
 
-Unit tests currently cover connection string construction. Application logic, workflow validation and dependency analysis will be tested as they are implemented.
+Unit tests currently cover connection string construction, repository validation and pagination. Application logic, workflow validation and dependency analysis will be tested as they are implemented.
 
 Integration tests currently cover database operations, model metadata, configuration and dependency registration. API behaviour and further infrastructure integrations will be tested later.
 
-The SQL Server tests use a separate LocalDB database for each case. This exercises the actual migration and database constraints without touching `FlowForgeDb`. Model tests verify the mappings without connecting to SQL Server.
+Repository and transaction tests use isolated in-memory SQLite databases. The migration and constraint tests use a separate LocalDB database for each case. The SQL Server lock test uses a unique resource in LocalDB without changing the schema. None of these tests use `FlowForgeDb`.
 
 ## Failure Handling
 
