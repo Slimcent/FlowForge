@@ -14,7 +14,9 @@ The workflow model includes `WorkflowDefinition`, `JobDefinition` and `JobDepend
 
 The `InitialCreate` migration has been applied to the local SQL Server database `FlowForgeDb`. The three application tables are present and there are no pending model changes. See [Database Infrastructure](docs/development/003-database-infrastructure.md) for local setup, migration commands and verification status. Workflow validation and cycle detection are still planned.
 
-Local verification on 28-12-2026 completed with 64 passing tests (26 unit and 38 integration), zero failed or skipped tests, and a Release build with zero warnings or errors. The NuGet vulnerability scan reported no vulnerable packages.
+Both hosts register a scoped Unit of Work that shares one EF Core context across generic repositories. It supports explicit transactions, transaction scopes, application locks and stable pagination. The [repository and Unit of Work](docs/development/004-repository-unit-of-work.md) notes describe how saves and commits differ.
+
+The [changelog](docs/development/CHANGELOG.md) records verification for each milestone, including the LocalDB limitation in the 29-12-2026 run.
 
 Background execution, RabbitMQ, retries and worker coordination remain planned.
 
@@ -27,7 +29,8 @@ Background execution, RabbitMQ, retries and worker coordination remain planned.
 - SQL Server
 - .NET Worker Service
 - xUnit
-- SQL Server LocalDB for integration tests
+- SQLite for isolated repository and transaction tests
+- SQL Server LocalDB for migration, constraint and application lock tests
 
 Planned infrastructure:
 
@@ -49,6 +52,7 @@ FlowForge/
 │       ├── 001-project-foundation.md
 │       ├── 002-workflow-model.md
 │       ├── 003-database-infrastructure.md
+│       ├── 004-repository-unit-of-work.md
 │       └── CHANGELOG.md
 │
 ├── src/
@@ -94,9 +98,9 @@ The main responsibilities are separated across projects:
 
 - `FlowForge.Api` handles HTTP concerns.
 - `FlowForge.Models` contains entities, requests, responses and shared models.
-- `FlowForge.Interface` contains service and persistence abstractions.
+- `FlowForge.Interface` contains application service contracts.
 - `FlowForge.Application` contains service implementations and application logic.
-- `FlowForge.Data` contains SQL Server and Entity Framework Core persistence.
+- `FlowForge.Data` contains the EF Core context, repository and Unit of Work contracts and implementations.
 - `FlowForge.Infrastructure` contains external infrastructure integrations.
 - `FlowForge.Worker` is an independent Worker Service for background job execution.
 
@@ -158,6 +162,8 @@ Records the work completed while setting up the initial solution, API, Worker Se
 
 [Database Infrastructure](docs/development/003-database-infrastructure.md) covers the shared configuration, SQL Server mappings and tests.
 
+[Repository and Unit of Work](docs/development/004-repository-unit-of-work.md) covers persistence, transactions, locks and pagination.
+
 ### Changelog
 
 `docs/development/CHANGELOG.md`
@@ -210,7 +216,6 @@ These capabilities will be introduced as the execution engine develops.
 
 ### Persistence
 
-- Repository and Unit of Work implementations
 - Integration tests with SQL Server Testcontainers
 
 ### Workflow Execution
