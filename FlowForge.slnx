@@ -7,6 +7,7 @@
     <File Path="docs/development/001-project-foundation.md" />
     <File Path="docs/development/002-workflow-model.md" />
     <File Path="docs/development/003-database-infrastructure.md" />
+    <File Path="docs/development/004-repository-unit-of-work.md" />
     <File Path="docs/development/CHANGELOG.md" />
   </Folder>
   <Folder Name="/src/">

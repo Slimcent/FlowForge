@@ -19,6 +19,7 @@ FlowForge/
 │       ├── 001-project-foundation.md
 │       ├── 002-workflow-model.md
 │       ├── 003-database-infrastructure.md
+│       ├── 004-repository-unit-of-work.md
 │       └── CHANGELOG.md
 ├── src/
 │   ├── FlowForge.Api
@@ -74,8 +75,6 @@ FlowForge.Models has no dependencies on other FlowForge projects.
 Contains contracts shared across the application.
 
 - Service interfaces
-- Repository interfaces
-- Unit of Work interface
 - Infrastructure abstractions
 
 ### FlowForge.Application
@@ -94,7 +93,7 @@ Its responsibilities include:
 - Database connection management
 - Database migrations
 
-Repositories, Unit of Work and transaction management are planned for later milestones.
+The repository and Unit of Work interfaces and implementations live in `FlowForge.Data`. Each scoped Unit of Work caches a repository per entity type. The repositories share the same context and participate in its transactions. Pagination models live in `FlowForge.Models`.
 
 Entity configurations are maintained in FlowForge.Models and applied through the database context.
 
@@ -126,13 +125,13 @@ Its planned responsibilities include:
 
 ### FlowForge.UnitTests
 
-Contains isolated tests for database connection string construction. Application service and workflow validation tests will follow their implementations.
+Contains isolated tests for connection strings, pagination models and repository input validation.
 
 ### FlowForge.IntegrationTests
 
 Contains integration tests for database operations, model metadata, configuration and dependency registration. API endpoint tests are planned.
 
-The SQL Server tests use isolated LocalDB databases. Configuration, dependency injection and model tests do not require a live connection.
+Repository and transaction tests use in-memory SQLite. The SQL Server migration and constraint tests use isolated LocalDB databases, and the lock test uses a unique resource in LocalDB. Configuration, dependency injection and model tests do not require a live connection.
 
 ## Application Flow
 
@@ -379,9 +378,9 @@ The current implementation includes:
 - Entity configurations
 - Shared local configuration and scoped SQL Server registration
 - Applied initial EF Core migration and database tests
-- 64 passing tests (26 unit and 38 integration)
+- Generic repositories, a scoped Unit of Work, transactions, application locks and pagination
 
-Repositories, application services, workflow validation and background execution will be introduced in subsequent milestones.
+Application services, workflow validation and background execution will be introduced in subsequent milestones.
 
 ## Documentation
 
@@ -392,4 +391,5 @@ Repositories, application services, workflow validation and background execution
 | [Project Foundation](development/001-project-foundation.md) | Initial solution setup |
 | [Workflow Model](development/002-workflow-model.md) | Workflow entities and relationships |
 | [Database Infrastructure](development/003-database-infrastructure.md) | Configuration, migrations and SQL Server tests |
+| [Repository and Unit of Work](development/004-repository-unit-of-work.md) | Repository behaviour, transaction scopes, locks and pagination |
 | [Changelog](development/CHANGELOG.md) | Development history |

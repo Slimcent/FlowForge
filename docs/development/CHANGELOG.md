@@ -1,5 +1,29 @@
 # FlowForge Changelog
 
+## 04 - Repository and Unit of Work
+
+### Added
+
+- Generic repository with 49 methods and overloads.
+- Scoped Unit of Work and repository caching.
+- Explicit transactions and transaction scopes.
+- SQL Server application locks.
+- Pagination models and query extensions.
+- SQLite integration test infrastructure.
+- 21 unit tests and 29 integration tests.
+
+### Changed
+
+- Shared persistence service registration.
+- SQL Server model test compatibility with SQLite.
+- Architecture and persistence documentation.
+
+### Documentation
+
+- [Repository and Unit of Work](004-repository-unit-of-work.md)
+
+---
+
 ## 03 - Database Infrastructure (28-12-2026)
 
 ### Added

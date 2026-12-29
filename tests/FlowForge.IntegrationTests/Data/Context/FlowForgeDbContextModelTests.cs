@@ -71,7 +71,7 @@ public class FlowForgeDbContextModelTests : IDisposable
 
         Assert.Equal(4, dependency.GetProperties().Count());
         AssertColumn(dependency, nameof(JobDependency.Id), "bigint", false);
-        Assert.Equal(SqlServerValueGenerationStrategy.IdentityColumn, dependency.FindProperty(nameof(JobDependency.Id))!.GetValueGenerationStrategy());
+        Assert.Equal(SqlServerValueGenerationStrategy.IdentityColumn, SqlServerPropertyExtensions.GetValueGenerationStrategy(dependency.FindProperty(nameof(JobDependency.Id))!));
         AssertColumn(dependency, nameof(JobDependency.WorkflowDefinitionId), "varchar(36)", false, 36, false);
         AssertColumn(dependency, nameof(JobDependency.JobDefinitionId), "varchar(36)", false, 36, false);
         AssertColumn(dependency, nameof(JobDependency.DependsOnJobDefinitionId), "varchar(36)", false, 36, false);
