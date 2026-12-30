@@ -2,13 +2,17 @@
 
 ## Layered Architecture
 
-FlowForge follows a layered architecture. The data layer provides repositories and a Unit of Work. Thin controllers and interface-driven services will use them as application features are introduced.
+FlowForge keeps application service interfaces and implementations together in `FlowForge.Application`. This lets both hosts use the same services without a separate contracts project. Repository and Unit of Work interfaces remain in `FlowForge.Data` with their implementations.
+
+Services take their own repositories and other direct dependencies through the constructor and keep them in private readonly fields. The scoped `IServiceFactory` resolves other application services through the current provider. It does not create a new scope or replace constructor injection.
+
+The planned flow for requests that need persistence is:
 
 ```mermaid
 flowchart TD
-    A[Controller] --> B[Service Interface]
-    B --> C[Service Implementation]
-    C --> D[Unit of Work / Repository]
+    A[Controller] --> B[Application service interface]
+    B --> C[Application service]
+    C --> D[Unit of Work and repositories]
     D --> E[Database Context]
     E --> F[(SQL Server)]
 ```
@@ -257,25 +261,11 @@ Both jobs can use the same handler while performing different tasks.
 
 ## Workflow Validation
 
-Application-level workflow validation belongs to FlowForge.Application.
+`WorkflowGraphService` uses Kahn's algorithm to detect cycles before a workflow can be scheduled. It processes jobs with no remaining prerequisites first. If the queue empties before every job has been processed, the graph contains a cycle. The check is synchronous and does not change the supplied entities.
 
-The planned validation rules include:
+SQL Server enforces unique job keys, valid references and unique dependency pairs. Both dependency foreign keys use the job alternate key `(WorkflowDefinitionId, Id)`, so a dependency cannot link jobs from different workflows. A check constraint prevents direct self-dependencies, but not cycles involving several jobs.
 
-- Required workflow and job information
-- At least one job per workflow
-- Unique job keys within a workflow
-- Valid dependency references
-- Dependencies within the same workflow
-- Self-dependency prevention
-- Duplicate dependency prevention
-- Circular dependency prevention
-- Valid job configuration
-
-Database constraints are declared in entity configurations within FlowForge.Models and enforced by SQL Server after migrations are applied.
-
-The job alternate key is `(WorkflowDefinitionId, Id)`. Both dependency foreign keys share the same workflow ID and reference this key, so a dependency cannot link jobs from different workflows. A check constraint prevents direct self-dependencies, but not cycles involving several jobs.
-
-Application-level validation and cycle detection are pending.
+The [graph validation service](development/005-workflow-graph-validation.md) checks only for cycles. Required workflow details, job configuration and the minimum job count remain separate validation rules.
 
 ## Worker Service
 
@@ -320,9 +310,9 @@ It is not required for the initial workflow model or database infrastructure.
 
 FlowForge separates unit tests from integration tests.
 
-Unit tests currently cover connection string construction, repository validation and pagination. Application logic, workflow validation and dependency analysis will be tested as they are implemented.
+Unit tests cover connection strings, repository validation, pagination and workflow graphs. Graph tests use in-memory jobs and dependencies without a database.
 
-Integration tests currently cover database operations, model metadata, configuration and dependency registration. API behaviour and further infrastructure integrations will be tested later.
+Integration tests cover database operations, model metadata, configuration, scoped service resolution and dependency registration. API endpoint tests remain planned.
 
 Repository and transaction tests use isolated in-memory SQLite databases. The migration and constraint tests use a separate LocalDB database for each case. The SQL Server lock test uses a unique resource in LocalDB without changing the schema. None of these tests use `FlowForgeDb`.
 

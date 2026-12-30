@@ -8,7 +8,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\FlowForge.Application\FlowForge.Application.csproj" />
-    <ProjectReference Include="..\..\src\FlowForge.Interface\FlowForge.Interface.csproj" />
     <ProjectReference Include="..\..\src\FlowForge.Data\FlowForge.Data.csproj" />
   </ItemGroup>
 

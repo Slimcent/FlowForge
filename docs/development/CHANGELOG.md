@@ -1,5 +1,25 @@
 # FlowForge Changelog
 
+## 05 - Workflow Graph Validation
+
+### Added
+
+- In-memory cycle detection with Kahn's algorithm.
+- Scoped service factory and graph service registration in the API and Worker.
+- 18 graph unit tests and four service registration and resolution integration tests.
+- [Workflow Graph Validation](005-workflow-graph-validation.md).
+
+### Changed
+
+- Application service interfaces and implementations now share the Application project.
+- Both hosts use the same application registration.
+
+### Removed
+
+- The separate interface project and its references.
+
+---
+
 ## 04 - Repository and Unit of Work
 
 ### Added
@@ -24,7 +44,7 @@
 
 ---
 
-## 03 - Database Infrastructure (28-12-2026)
+## 03 - Database Infrastructure
 
 ### Added
 

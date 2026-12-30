@@ -171,11 +171,11 @@ Entity configurations are maintained in `FlowForge.Models/Configurations` using 
 
 Both dependency references use the job alternate key `(WorkflowDefinitionId, Id)`. A single workflow ID must match both jobs, so a link between different workflows cannot satisfy both foreign keys.
 
-The [database infrastructure](003-database-infrastructure.md) milestone includes these constraints in the initial migration, applied locally on 28-12-2026. SQL Server integration tests verified the relevant constraint enforcement.
+The [database infrastructure](003-database-infrastructure.md) milestone includes these constraints in the initial migration, applied locally. SQL Server integration tests verified the relevant constraint enforcement.
 
 ## Workflow Validation
 
-The database check prevents direct self-dependencies. The application layer will check for cycles involving several jobs, validate job configuration and require at least one job per workflow.
+The database check prevents direct self-dependencies. The [graph validation service](005-workflow-graph-validation.md) detects cycles in memory, including those involving several jobs. Job configuration and the minimum job count remain separate validation rules.
 
 ## Workflow Execution
 

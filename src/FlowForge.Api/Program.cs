@@ -1,3 +1,4 @@
+using FlowForge.Application.DependencyInjection;
 using FlowForge.Data.DependencyInjection;
 using FlowForge.Infrastructure.Extensions;
 
@@ -10,6 +11,8 @@ namespace FlowForge.Api
             WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
             builder.AddLocalEnvironment();
+
+            builder.Services.AddFlowForgeApplication();
             builder.Services.AddFlowForgeData();
 
             builder.Services.AddControllers();

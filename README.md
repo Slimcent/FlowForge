@@ -8,15 +8,11 @@ The project is being built incrementally, with reliability, messaging, observabi
 
 ## Current Status
 
-The initial solution structure and architecture are in place.
+The API and Worker register the same application and data services. Each scope has its own service factory, workflow graph service, Unit of Work and EF Core context.
 
-The workflow model includes `WorkflowDefinition`, `JobDefinition` and `JobDependency`. The API and Worker share a Development configuration loader and each registers a scoped SQL Server context.
+`WorkflowGraphService` uses Kahn's algorithm to detect circular dependencies in memory. It checks every connected part of the graph without changing the jobs or starting them. The scoped `ServiceFactory` resolves registered services from the current scope.
 
-The `InitialCreate` migration has been applied to the local SQL Server database `FlowForgeDb`. The three application tables are present and there are no pending model changes. See [Database Infrastructure](docs/development/003-database-infrastructure.md) for local setup, migration commands and verification status. Workflow validation and cycle detection are still planned.
-
-Both hosts register a scoped Unit of Work that shares one EF Core context across generic repositories. It supports explicit transactions, transaction scopes, application locks and stable pagination. The [repository and Unit of Work](docs/development/004-repository-unit-of-work.md) notes describe how saves and commits differ.
-
-The [changelog](docs/development/CHANGELOG.md) records verification for each milestone, including the LocalDB limitation in the 29-12-2026 run.
+The workflow model includes `WorkflowDefinition`, `JobDefinition` and `JobDependency`. The `InitialCreate` migration defines the three SQL Server tables. Generic repositories share a context through the Unit of Work and support explicit transactions, application locks and stable pagination.
 
 Background execution, RabbitMQ, retries and worker coordination remain planned.
 
@@ -35,7 +31,6 @@ Background execution, RabbitMQ, retries and worker coordination remain planned.
 Planned infrastructure:
 
 - Testcontainers
-
 - RabbitMQ
 - Docker
 - OpenTelemetry
@@ -53,6 +48,7 @@ FlowForge/
 │       ├── 002-workflow-model.md
 │       ├── 003-database-infrastructure.md
 │       ├── 004-repository-unit-of-work.md
+│       ├── 005-workflow-graph-validation.md
 │       └── CHANGELOG.md
 │
 ├── src/
@@ -60,7 +56,6 @@ FlowForge/
 │   ├── FlowForge.Application
 │   ├── FlowForge.Data
 │   ├── FlowForge.Infrastructure
-│   ├── FlowForge.Interface
 │   ├── FlowForge.Models
 │   └── FlowForge.Worker
 │
@@ -76,32 +71,24 @@ FlowForge/
 
 ## Architecture
 
-FlowForge uses a layered architecture. The planned application flow uses thin controllers and interface-driven services.
+FlowForge uses a layered architecture. The graph service works directly with the supplied models. The planned request flow for services that need persistence is:
 
-```
-Controller
-    ↓
-Service Interface
-    ↓
-Service Implementation
-    ↓
-Unit of Work / Repository
-    ↓
-FlowForge.Data
-    ↓
-Entity Framework Core
-    ↓
-SQL Server
+```mermaid
+flowchart TD
+    Controller[API controller] --> Contract[Application service interface]
+    Contract --> Service[Application service]
+    Service --> Persistence[Unit of Work and repositories in FlowForge.Data]
+    Persistence --> Context[EF Core context]
+    Context --> Database[(SQL Server)]
 ```
 
 The main responsibilities are separated across projects:
 
 - `FlowForge.Api` handles HTTP concerns.
 - `FlowForge.Models` contains entities, requests, responses and shared models.
-- `FlowForge.Interface` contains application service contracts.
-- `FlowForge.Application` contains service implementations and application logic.
+- `FlowForge.Application` contains service interfaces, implementations and registration, including the graph service and service factory.
 - `FlowForge.Data` contains the EF Core context, repository and Unit of Work contracts and implementations.
-- `FlowForge.Infrastructure` contains external infrastructure integrations.
+- `FlowForge.Infrastructure` provides the shared Development configuration loader.
 - `FlowForge.Worker` is an independent Worker Service for background job execution.
 
 Background processing will later follow:
@@ -164,6 +151,8 @@ Records the work completed while setting up the initial solution, API, Worker Se
 
 [Repository and Unit of Work](docs/development/004-repository-unit-of-work.md) covers persistence, transactions, locks and pagination.
 
+[Workflow Graph Validation](docs/development/005-workflow-graph-validation.md) explains dependency direction, cycle detection and scoped service resolution.
+
 ### Changelog
 
 `docs/development/CHANGELOG.md`
@@ -211,8 +200,7 @@ These capabilities will be introduced as the execution engine develops.
 
 ### Workflow Model
 
-- Workflow validation
-- DAG cycle detection
+- Validation of job configuration and required workflow details
 
 ### Persistence
 
