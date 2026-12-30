@@ -8,7 +8,10 @@
 
   <ItemGroup>
     <ProjectReference Include="..\FlowForge.Models\FlowForge.Models.csproj" />
-    <ProjectReference Include="..\FlowForge.Interface\FlowForge.Interface.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.16" />
   </ItemGroup>
 
 </Project>
