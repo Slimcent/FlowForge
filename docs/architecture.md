@@ -20,13 +20,13 @@ FlowForge/
 │       ├── 002-workflow-model.md
 │       ├── 003-database-infrastructure.md
 │       ├── 004-repository-unit-of-work.md
+│       ├── 005-workflow-graph-validation.md
 │       └── CHANGELOG.md
 ├── src/
 │   ├── FlowForge.Api
 │   ├── FlowForge.Application
 │   ├── FlowForge.Data
 │   ├── FlowForge.Infrastructure
-│   ├── FlowForge.Interface
 │   ├── FlowForge.Models
 │   └── FlowForge.Worker
 ├── tests/
@@ -70,18 +70,13 @@ Entity configurations define database mappings, property constraints, indexes an
 
 FlowForge.Models has no dependencies on other FlowForge projects.
 
-### FlowForge.Interface
-
-Contains contracts shared across the application.
-
-- Service interfaces
-- Infrastructure abstractions
-
 ### FlowForge.Application
 
-Contains application services and workflow logic.
+The `Interfaces` and `Services` folders contain application service contracts and implementations. `AddFlowForgeApplication()` registers `IServiceFactory` and `IWorkflowGraphService` as scoped services in both hosts.
 
-Its planned responsibilities include workflow management, validation, execution coordination and job scheduling.
+`ServiceFactory` resolves services through the current scope's `IServiceProvider`. Each service receives its own repositories and other direct dependencies through its constructor and keeps them in private readonly fields.
+
+`WorkflowGraphService` uses Kahn's algorithm to detect circular dependencies in memory. It needs no repository, service factory or database connection.
 
 ### FlowForge.Data
 
@@ -113,7 +108,7 @@ Database persistence remains in FlowForge.Data.
 
 ### FlowForge.Worker
 
-The Worker Service runs independently from the API. It registers the same scoped database context as the API but does not execute jobs yet.
+The Worker Service runs independently from the API. It registers the same application and data services as the API but does not execute jobs yet.
 
 Its planned responsibilities include:
 
@@ -125,26 +120,28 @@ Its planned responsibilities include:
 
 ### FlowForge.UnitTests
 
-Contains isolated tests for connection strings, pagination models and repository input validation.
+Contains isolated tests for workflow graphs, connection strings, pagination models and repository input validation.
 
 ### FlowForge.IntegrationTests
 
-Contains integration tests for database operations, model metadata, configuration and dependency registration. API endpoint tests are planned.
+Covers service resolution, scoped registration, database operations, model metadata and configuration. API endpoint tests are planned.
 
 Repository and transaction tests use in-memory SQLite. The SQL Server migration and constraint tests use isolated LocalDB databases, and the lock test uses a unique resource in LocalDB. Configuration, dependency injection and model tests do not require a live connection.
 
 ## Application Flow
 
-The planned application flow separates HTTP requests, application logic and persistence.
+Graph validation runs entirely in memory. The planned request flow for services with persistence needs is separate.
 
 ```mermaid
 flowchart TD
-    A[Controller] --> B[Service Interface]
-    B --> C[Service Implementation]
-    C --> D[Unit of Work / Repository]
-    D --> E[FlowForge.Data]
-    E --> F[Entity Framework Core]
-    F --> G[(SQL Server)]
+    Caller[Application caller] --> Graph[IWorkflowGraphService]
+    Graph --> Check[WorkflowGraphService]
+    Check --> Result[Cycle present or absent]
+    Controller[API controller] --> Contract[Application service interface]
+    Contract --> Service[Application service]
+    Service --> Data[Unit of Work and repositories]
+    Data --> Context[EF Core context]
+    Context --> Database[(SQL Server)]
 ```
 
 Background processing will follow a separate execution flow.
@@ -299,7 +296,7 @@ Database connections, context registration, migrations and persistence operation
 
 Both hosts load local Development settings through FlowForge.Infrastructure and call `AddFlowForgeData()`. The scoped context reads the effective configuration when it is resolved. Neither host applies migrations on startup.
 
-The [database infrastructure](development/003-database-infrastructure.md) milestone describes the connection settings, constraints and initial migration. The initial migration was applied to `FlowForgeDb` on 28-12-2026. All three application tables were confirmed and the model has no pending changes.
+The [database infrastructure](development/003-database-infrastructure.md) milestone describes the connection settings, constraints and initial migration. The initial migration was applied to `FlowForgeDb`. All three application tables were confirmed and the model has no pending changes.
 
 ## Failure Handling
 
@@ -332,33 +329,23 @@ flowchart TD
     API[FlowForge.Api]
     Worker[FlowForge.Worker]
     Application[FlowForge.Application]
-    Interface[FlowForge.Interface]
     Data[FlowForge.Data]
     Infrastructure[FlowForge.Infrastructure]
     Models[FlowForge.Models]
 
     API --> Application
-    API --> Interface
     API --> Data
     API --> Infrastructure
     API --> Models
 
     Worker --> Application
-    Worker --> Interface
     Worker --> Data
     Worker --> Infrastructure
     Worker --> Models
 
-    Application --> Interface
     Application --> Models
-
-    Data --> Interface
     Data --> Models
-
-    Infrastructure --> Interface
     Infrastructure --> Models
-
-    Interface --> Models
 ```
 
 FlowForge.Api and FlowForge.Worker act as composition roots. They configure the services and infrastructure required by their respective processes.
@@ -379,8 +366,9 @@ The current implementation includes:
 - Shared local configuration and scoped SQL Server registration
 - Applied initial EF Core migration and database tests
 - Generic repositories, a scoped Unit of Work, transactions, application locks and pagination
+- Scoped service factory and in-memory workflow cycle detection
 
-Application services, workflow validation and background execution will be introduced in subsequent milestones.
+Workflow management, additional validation and background execution remain planned.
 
 ## Documentation
 
@@ -392,4 +380,5 @@ Application services, workflow validation and background execution will be intro
 | [Workflow Model](development/002-workflow-model.md) | Workflow entities and relationships |
 | [Database Infrastructure](development/003-database-infrastructure.md) | Configuration, migrations and SQL Server tests |
 | [Repository and Unit of Work](development/004-repository-unit-of-work.md) | Repository behaviour, transaction scopes, locks and pagination |
+| [Workflow Graph Validation](development/005-workflow-graph-validation.md) | Kahn’s algorithm, circular dependencies and scoped service resolution |
 | [Changelog](development/CHANGELOG.md) | Development history |

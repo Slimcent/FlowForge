@@ -8,6 +8,7 @@
     <File Path="docs/development/002-workflow-model.md" />
     <File Path="docs/development/003-database-infrastructure.md" />
     <File Path="docs/development/004-repository-unit-of-work.md" />
+    <File Path="docs/development/005-workflow-graph-validation.md" />
     <File Path="docs/development/CHANGELOG.md" />
   </Folder>
   <Folder Name="/src/">
@@ -15,7 +16,6 @@
     <Project Path="src/FlowForge.Application/FlowForge.Application.csproj" />
     <Project Path="src/FlowForge.Data/FlowForge.Data.csproj" />
     <Project Path="src/FlowForge.Infrastructure/FlowForge.Infrastructure.csproj" />
-    <Project Path="src/FlowForge.Interface/FlowForge.Interface.csproj" />
     <Project Path="src/FlowForge.Models/FlowForge.Models.csproj" />
     <Project Path="src/FlowForge.Worker/FlowForge.Worker.csproj" />
   </Folder>

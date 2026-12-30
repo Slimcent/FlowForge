@@ -72,7 +72,7 @@ A job also has an alternate key, `(WorkflowDefinitionId, Id)`. Both sides of a d
 
 Both references use the same workflow ID. If the jobs belong to different workflows, at least one pair cannot match a job. SQL Server therefore rejects the dependency.
 
-A unique index on the two job IDs prevents duplicate dependencies. The check constraint rejects a job depending on itself. It cannot detect a cycle such as A depending on B and B depending on A. The application layer will handle those cycles later. Restrictive foreign keys prevent deletion of a workflow with jobs or a job referenced by a dependency.
+A unique index on the two job IDs prevents duplicate dependencies. The check constraint rejects a job depending on itself. It cannot detect a cycle such as A depending on B and B depending on A. The [graph validation service](005-workflow-graph-validation.md) detects those cycles in memory. Restrictive foreign keys prevent deletion of a workflow with jobs or a job referenced by a dependency.
 
 ## Class Diagram
 
@@ -177,7 +177,7 @@ dotnet test tests/FlowForge.IntegrationTests/FlowForge.IntegrationTests.csproj -
 
 Unit tests check connection strings. Configuration, registration and model tests run without a database connection. The SQL Server tests require LocalDB and permission to create test databases. Each test migrates a separate `FlowForgeTests_<guid>` database and removes it only if that test created it. The tests never use the development database.
 
-## Verification results (28-12-2026)
+## Verification results
 
 | Test class | Passed |
 | --- | ---: |
@@ -190,7 +190,7 @@ Unit tests check connection strings. Configuration, registration and model tests
 
 All 26 unit and 38 integration test cases passed locally, with no failures or skipped cases. The Release build completed with zero warnings and errors. The NuGet vulnerability scan reported no vulnerable direct or transitive packages. System.Security.Cryptography.Pkcs and System.Security.Cryptography.Xml resolve to version 10.0.16. All Entity Framework Core packages and the global dotnet-ef CLI tool are aligned at version 10.0.16. No pending model changes were detected following the upgrade.
 
-The migration `20261228013724_InitialCreate` was applied to `FlowForgeDb` on `(localdb)\MSSQLLocalDB`. The migration history confirms it is applied, and the model has no pending changes. SQL Server Object Explorer confirmed the three application tables and the migration history table. Migration logs confirmed creation of the configured constraints and indexes; their live catalogue entries were not independently inspected. Isolated LocalDB tests verified constraint enforcement.
+The `InitialCreate` migration was applied to `FlowForgeDb` on `(localdb)\MSSQLLocalDB`. The migration history confirms it is applied, and the model has no pending changes. SQL Server Object Explorer confirmed the three application tables and the migration history table. Migration logs confirmed creation of the configured constraints and indexes; their live catalogue entries were not independently inspected. Isolated LocalDB tests verified constraint enforcement.
 
 Both local `.env` files are ignored and untracked. The API and Worker build and publish settings exclude them.
 

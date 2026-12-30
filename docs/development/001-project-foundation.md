@@ -1,20 +1,15 @@
-# `001-project-foundation.md`
-
 # Project Foundation
 
-**Date:** 2026-11-01
+FlowForge has six source projects and two test projects targeting .NET 10. The API and Worker run as separate processes. Both register the same application and data services.
 
-## Changes
+## Solution structure
 
-Created the initial solution structure:
-
-```
+```text
 src/
 ├── FlowForge.Api
 ├── FlowForge.Application
 ├── FlowForge.Data
 ├── FlowForge.Infrastructure
-├── FlowForge.Interface
 ├── FlowForge.Models
 └── FlowForge.Worker
 
@@ -23,77 +18,14 @@ tests/
 └── FlowForge.UnitTests
 ```
 
-All projects target .NET 10.
+## Project references
 
-`FlowForge.Api` was created as an ASP.NET Core Web API with:
+The API and Worker reference Application, Data, Infrastructure and Models. Each of those three class libraries references Models, which has no dependencies on other FlowForge projects.
 
-- Controllers
-- HTTPS
-- OpenAPI
-- Traditional `Program` class
-- No authentication yet
-- No Aspire
-- No container support yet
+`FlowForge.Application` contains service interfaces and implementations. `FlowForge.Data` contains persistence contracts, repositories, the Unit of Work and the EF Core context. `FlowForge.Infrastructure` provides shared local configuration. The unit test project references Application and Data. The integration test project also references the API, Worker and Infrastructure.
 
-`FlowForge.Worker` was created as a .NET Worker Service.
+## Foundation
 
-Verified:
+The ASP.NET Core API uses controllers and HTTPS. In Development it exposes OpenAPI at `/openapi/v1.json` and provides Swagger UI. The Worker runs as a hosted service without executing jobs.
 
-- API starts successfully
-- `/openapi/v1.json` is available
-
-Repository setup:
-
-- Added `.gitignore`
-- Removed `.vs` files from Git tracking
-- Added MIT license
-- Added project documentation
-
-## Decisions
-
-- Use layered architecture
-- Use SQL Server with EF Core
-- Keep persistence in `FlowForge.Data`
-- Keep external integrations in `FlowForge.Infrastructure`
-- Use string GUIDs for major entities
-- Use `long` IDs where appropriate
-- Keep the workflow engine generic
-- Use an independent Worker Service for background jobs
-- Add RabbitMQ later
-
-## Next
-
-- Add project references
-- Build the complete solution
-- Create `WorkflowDefinition`
-- Create `JobDefinition`
-- Create `JobDependency`
-- Add workflow validation
-
-
----
-
-# `CHANGELOG.md`
-
-# Changelog
-
-## Unreleased
-
-### Added
-
-- Initial FlowForge solution structure
-- ASP.NET Core Web API project
-- Application, Data, Infrastructure, Interface and Models class libraries
-- .NET Worker Service
-- Unit and integration test projects
-- OpenAPI support
-- MIT license
-- Initial project documentation
-
-## Project References
-
-Project references were added between the FlowForge projects according to the dependency direction defined in `docs/architecture.md`.
-
-The API and Worker act as composition roots, while application logic remains independent from concrete persistence and infrastructure implementations.
-
-The complete solution was built after configuring the references to verify that the dependency graph is valid and contains no circular references.
+The workflow model uses string GUIDs for major entities and `long` identifiers for small relationship records. SQL Server stores the model through EF Core. The [architecture](../architecture.md) describes the project dependencies, and the [changelog](CHANGELOG.md) records each milestone.
