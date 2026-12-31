@@ -53,7 +53,8 @@ FlowForge.Models/
 │   └── Responses/
 ├── Entities/
 ├── Enums/
-└── Common/
+├── GlobalMessage/
+└── Pagination/
 ```
 
 Entity configurations are separated from entity classes and use the EF Core Fluent API.
@@ -76,7 +77,7 @@ Repository and Unit of Work contracts sit alongside their implementations in `Fl
 
 The [repository and Unit of Work](development/004-repository-unit-of-work.md) notes describe the different save behaviours and the caller-supplied SQL Server lock names.
 
-FlowForge.Infrastructure currently provides the shared Development configuration loader. Messaging, caching, observability and external services are planned integrations.
+FlowForge.Infrastructure provides the Development configuration loader and the API logger. Messaging, caching and external services remain planned.
 
 Separating these responsibilities keeps database operations independent of other infrastructure concerns.
 
@@ -312,7 +313,7 @@ FlowForge separates unit tests from integration tests.
 
 Unit tests cover connection strings, repository validation, pagination and workflow graphs. Graph tests use in-memory jobs and dependencies without a database.
 
-Integration tests cover database operations, model metadata, configuration, scoped service resolution and dependency registration. API endpoint tests remain planned.
+Integration tests cover database operations, model metadata, configuration, scoped service resolution and dependency registration. The API tests use an in-memory server without a database.
 
 Repository and transaction tests use isolated in-memory SQLite databases. The migration and constraint tests use a separate LocalDB database for each case. The SQL Server lock test uses a unique resource in LocalDB without changing the schema. None of these tests use `FlowForgeDb`.
 
@@ -320,11 +321,11 @@ Repository and transaction tests use isolated in-memory SQLite databases. The mi
 
 FlowForge distinguishes between application, database and background execution failures.
 
-The planned failure handling approach is:
+Application services can return `Result<T>` for expected outcomes. Controllers translate them to HTTP without catching exceptions. The global handler logs unexpected failures and keeps internal details out of the response. The job and messaging policies below are planned.
 
 | Failure | Handling |
 | --- | --- |
-| Expected application failure | Result<T> |
+| Expected application failure | `Result<T>` mapped to HTTP |
 | Unexpected exception | Global exception handling and logging |
 | Database operation failure | Transaction rollback |
 | Transient job failure | Retry with backoff |

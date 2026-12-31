@@ -21,6 +21,7 @@ FlowForge/
 │       ├── 003-database-infrastructure.md
 │       ├── 004-repository-unit-of-work.md
 │       ├── 005-workflow-graph-validation.md
+│       ├── 006-api-responses-and-exception-handling.md
 │       └── CHANGELOG.md
 ├── src/
 │   ├── FlowForge.Api
@@ -52,7 +53,7 @@ Its responsibilities include:
 - Dependency registration
 - Authentication and authorisation
 
-Controllers will delegate application logic to services as they are implemented.
+Controllers map service results to HTTP responses. The API handles exceptions, empty error responses and request validation separately.
 
 ### FlowForge.Models
 
@@ -94,7 +95,7 @@ Entity configurations are maintained in FlowForge.Models and applied through the
 
 ### FlowForge.Infrastructure
 
-Provides the shared Development configuration loader for the API and Worker.
+Provides the shared Development configuration loader and the NLog logger used by the API.
 
 Planned integrations include:
 
@@ -120,11 +121,11 @@ Its planned responsibilities include:
 
 ### FlowForge.UnitTests
 
-Contains isolated tests for workflow graphs, connection strings, pagination models and repository input validation.
+Contains isolated tests for workflow graphs, connection strings, pagination, repository validation, service results and HTTP mapping.
 
 ### FlowForge.IntegrationTests
 
-Covers service resolution, scoped registration, database operations, model metadata and configuration. API endpoint tests are planned.
+Covers service resolution, scoped registration, database operations, model metadata and configuration. In-memory HTTP tests cover middleware, controller responses and validation.
 
 Repository and transaction tests use in-memory SQLite. The SQL Server migration and constraint tests use isolated LocalDB databases, and the lock test uses a unique resource in LocalDB. Configuration, dependency injection and model tests do not require a live connection.
 
@@ -302,11 +303,11 @@ The [database infrastructure](development/003-database-infrastructure.md) milest
 
 FlowForge distinguishes between application, database and background execution failures.
 
-The planned failure handling approach is:
+The API returns Problem Details for mapped failures. The [response and exception handling notes](development/006-api-responses-and-exception-handling.md) describe the HTTP mappings. Background execution policies are planned.
 
 | Failure | Handling |
 | --- | --- |
-| Application validation | Result<T> |
+| Expected application failure | `Result<T>` mapped to HTTP |
 | Unexpected exception | Global exception handling and logging |
 | Database operation failure | Transaction rollback |
 | Transient job failure | Retry with backoff |
@@ -367,6 +368,7 @@ The current implementation includes:
 - Applied initial EF Core migration and database tests
 - Generic repositories, a scoped Unit of Work, transactions, application locks and pagination
 - Scoped service factory and in-memory workflow cycle detection
+- API response mapping, validation, correlation IDs and exception handling
 
 Workflow management, additional validation and background execution remain planned.
 
@@ -381,4 +383,5 @@ Workflow management, additional validation and background execution remain plann
 | [Database Infrastructure](development/003-database-infrastructure.md) | Configuration, migrations and SQL Server tests |
 | [Repository and Unit of Work](development/004-repository-unit-of-work.md) | Repository behaviour, transaction scopes, locks and pagination |
 | [Workflow Graph Validation](development/005-workflow-graph-validation.md) | Kahn’s algorithm, circular dependencies and scoped service resolution |
+| [API Responses and Exception Handling](development/006-api-responses-and-exception-handling.md) | HTTP mapping, error responses and logging |
 | [Changelog](development/CHANGELOG.md) | Development history |
