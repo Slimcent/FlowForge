@@ -1,6 +1,8 @@
+using FlowForge.Api.Middlewares;
 using FlowForge.Application.DependencyInjection;
 using FlowForge.Data.DependencyInjection;
 using FlowForge.Infrastructure.Extensions;
+using NLog;
 
 namespace FlowForge.Api
 {
@@ -10,12 +12,17 @@ namespace FlowForge.Api
         {
             WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
+            LogManager.Setup().LoadConfigurationFromFile(Path.Combine(AppContext.BaseDirectory, "Nlog", "nlog.config"));
+
             builder.AddLocalEnvironment();
 
             builder.Services.AddFlowForgeApplication();
             builder.Services.AddFlowForgeData();
 
-            builder.Services.AddControllers();
+            builder.Services.ConfigureLoggerService();
+            builder.Services.ConfigureValidators();
+
+            builder.Services.ConfigureControllers();
             builder.Services.AddOpenApi();
 
             WebApplication app = builder.Build();
@@ -30,7 +37,12 @@ namespace FlowForge.Api
                 });
             }
 
+            app.UseCorrelationId();
+            app.ConfigureExceptionHandler();
+            app.ConfigureStatusCodePages();
+
             app.UseHttpsRedirection();
+            app.UseRouting();
 
             app.UseAuthorization();
 

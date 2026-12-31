@@ -1,5 +1,16 @@
 # FlowForge Changelog
 
+## 06 - API Responses and Exception Handling
+
+### Added
+
+- Shared service results and HTTP response mapping.
+- Problem Details for exceptions, empty error responses and request validation.
+- Correlation IDs, NLog and in-memory HTTP tests.
+- [API Responses and Exception Handling](006-api-responses-and-exception-handling.md).
+
+---
+
 ## 05 - Workflow Graph Validation
 
 ### Added

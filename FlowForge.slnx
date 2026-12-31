@@ -9,6 +9,7 @@
     <File Path="docs/development/003-database-infrastructure.md" />
     <File Path="docs/development/004-repository-unit-of-work.md" />
     <File Path="docs/development/005-workflow-graph-validation.md" />
+    <File Path="docs/development/006-api-responses-and-exception-handling.md" />
     <File Path="docs/development/CHANGELOG.md" />
   </Folder>
   <Folder Name="/src/">
