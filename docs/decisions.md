@@ -39,7 +39,7 @@ SQL Server provides these capabilities and integrates naturally with the .NET ec
 
 The API and Worker use the same local configuration loader and SQL Server registration. Each host reads its own settings. The Development `.env` file supplies fallback values, so it cannot override deployment settings.
 
-Configuration is resolved when a scope requests the database context. This keeps the context out of the singleton Worker and avoids creating another service provider during registration. Migrations run explicitly, independently of host startup.
+EF Core resolves its connection when a scope requests the context. Hangfire uses the same connection builder, including database overrides, without resolving a context. EF Core migrations remain explicit. Hangfire creates its own schema.
 
 ## Models
 
@@ -77,9 +77,9 @@ Repository and Unit of Work contracts sit alongside their implementations in `Fl
 
 The [repository and Unit of Work](development/004-repository-unit-of-work.md) notes describe the different save behaviours and the caller-supplied SQL Server lock names.
 
-FlowForge.Infrastructure provides the Development configuration loader and the API logger. Messaging, caching and external services remain planned.
+FlowForge.Infrastructure contains the Development configuration loader, the API logger and the background task contracts, queue and Hangfire registration. Both hosts share this integration without adding a dependency from Application to Infrastructure.
 
-Separating these responsibilities keeps database operations independent of other infrastructure concerns.
+Infrastructure depends on Data for `BuildConnectionString`. Data does not depend on Hangfire, and the queue does not need an EF Core context.
 
 ## Identifier Strategy
 
@@ -270,11 +270,9 @@ The [graph validation service](development/005-workflow-graph-validation.md) che
 
 ## Worker Service
 
-Background jobs will execute through a separate .NET Worker Service.
+The API registers the Hangfire client and exposes the dashboard only in Development. The Worker alone runs the server. This keeps execution independent of HTTP requests and prevents the API from starting a second pool of workers.
 
-The API and Worker run as independent processes.
-
-This allows long-running jobs to execute without keeping HTTP requests open and makes it possible to scale background processing independently.
+The [background task queue](development/007-background-tasks.md) persists each task in SQL Server. Hangfire manages retries, while the workflow engine determines which jobs are ready.
 
 ## Job Handlers
 
@@ -292,20 +290,9 @@ The workflow engine determines when a job is ready, while the handler determines
 
 This separation allows new job types to be introduced without changing the core workflow engine.
 
-## RabbitMQ
+## Messaging
 
-RabbitMQ will handle communication between the application and independent workers.
-
-```mermaid
-flowchart LR
-    A[Application] --> B[RabbitMQ]
-    B --> C[Worker]
-    C --> D[Job Handler]
-```
-
-Messaging will be introduced when distributed background execution is implemented.
-
-It is not required for the initial workflow model or database infrastructure.
+Hangfire uses SQL Server for the task queue. RabbitMQ remains an option for communication between independent services, not a second queue for the same jobs.
 
 ## Testing
 
@@ -315,28 +302,20 @@ Unit tests cover connection strings, repository validation, pagination and workf
 
 Integration tests cover database operations, model metadata, configuration, scoped service resolution and dependency registration. The API tests use an in-memory server without a database.
 
-Repository and transaction tests use isolated in-memory SQLite databases. The migration and constraint tests use a separate LocalDB database for each case. The SQL Server lock test uses a unique resource in LocalDB without changing the schema. None of these tests use `FlowForgeDb`.
+Repository and transaction tests use isolated in-memory SQLite databases. The migration, constraint and Hangfire tests use a separate LocalDB database for each case. The SQL Server lock test uses a unique resource in LocalDB without changing the schema. None of these tests use `FlowForgeDb`.
 
 ## Failure Handling
 
 FlowForge distinguishes between application, database and background execution failures.
 
-Application services can return `Result<T>` for expected outcomes. Controllers translate them to HTTP without catching exceptions. The global handler logs unexpected failures and keeps internal details out of the response. The job and messaging policies below are planned.
+Application services can return `Result<T>` for expected outcomes. Controllers translate them to HTTP without catching exceptions. The global handler logs unexpected failures and keeps internal details out of the response. Hangfire retries failed tasks and records the final state.
 
 | Failure | Handling |
 | --- | --- |
 | Expected application failure | `Result<T>` mapped to HTTP |
 | Unexpected exception | Global exception handling and logging |
 | Database operation failure | Transaction rollback |
-| Transient job failure | Retry with backoff |
-| Permanent job failure | Mark job as failed |
-| Repeated message failure | Dead-letter queue |
-| Worker crash | Recovery or requeue |
-| Duplicate message | Idempotency |
-| Database and message consistency | Transactional outbox |
+| Task exception | Three retries by default |
+| Retries exhausted | Failed job retained in Hangfire |
 
-Dependent jobs only become ready when all their prerequisites complete successfully.
-
-Cancellation is treated separately from failure.
-
-This approach avoids unnecessary retries, inconsistent workflow state and duplicate side effects.
+A retry can repeat an operation. Task handlers remain responsible for avoiding duplicate side effects.

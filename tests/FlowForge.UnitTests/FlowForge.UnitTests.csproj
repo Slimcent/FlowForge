@@ -10,6 +10,7 @@
     <ProjectReference Include="..\..\src\FlowForge.Api\FlowForge.Api.csproj" />
     <ProjectReference Include="..\..\src\FlowForge.Application\FlowForge.Application.csproj" />
     <ProjectReference Include="..\..\src\FlowForge.Data\FlowForge.Data.csproj" />
+    <ProjectReference Include="..\..\src\FlowForge.Infrastructure\FlowForge.Infrastructure.csproj" />
   </ItemGroup>
 
   <PropertyGroup>
