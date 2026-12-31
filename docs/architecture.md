@@ -6,7 +6,7 @@ FlowForge is a workflow orchestration and background job processing platform.
 
 A workflow represents a process or objective accomplished through a collection of jobs. Dependencies determine the order in which jobs execute, while independent jobs can run in parallel.
 
-FlowForge follows a layered architecture with a separate Worker Service for background processing. Messaging, caching and distributed execution will be introduced as the platform develops.
+FlowForge separates the API from the Worker Service. Hangfire stores queued tasks in SQL Server so the Worker can process them independently.
 
 ## Solution Structure
 
@@ -22,12 +22,14 @@ FlowForge/
 │       ├── 004-repository-unit-of-work.md
 │       ├── 005-workflow-graph-validation.md
 │       ├── 006-api-responses-and-exception-handling.md
+│       ├── 007-background-tasks.md
 │       └── CHANGELOG.md
 ├── src/
 │   ├── FlowForge.Api
 │   ├── FlowForge.Application
 │   ├── FlowForge.Data
 │   ├── FlowForge.Infrastructure
+│   │   └── BackgroundTasks/
 │   ├── FlowForge.Models
 │   └── FlowForge.Worker
 ├── tests/
@@ -95,7 +97,9 @@ Entity configurations are maintained in FlowForge.Models and applied through the
 
 ### FlowForge.Infrastructure
 
-Provides the shared Development configuration loader and the NLog logger used by the API.
+Infrastructure provides the shared Development configuration loader, the API logger and the background task contracts, queue and Hangfire registration.
+
+The queue submits a typed request and returns a job ID. The API calls `AddBackgroundTaskClient` and exposes `/hangfire` only in Development. The Worker calls `AddBackgroundTasks` to register the client and start the server.
 
 Planned integrations include:
 
@@ -105,29 +109,21 @@ Planned integrations include:
 - External APIs
 - File and storage services
 
-Database persistence remains in FlowForge.Data.
+Infrastructure uses Data’s `BuildConnectionString` method for Hangfire. Data does not depend on Infrastructure.
 
 ### FlowForge.Worker
 
-The Worker Service runs independently from the API. It registers the same application and data services as the API but does not execute jobs yet.
-
-Its planned responsibilities include:
-
-- Consuming job messages
-- Resolving job handlers
-- Executing jobs
-- Handling cancellation
-- Reporting execution results
+The Worker resolves each task handler in a scope. A task can run after the API stops.
 
 ### FlowForge.UnitTests
 
-Contains isolated tests for workflow graphs, connection strings, pagination, repository validation, service results and HTTP mapping.
+Contains isolated tests for workflow graphs, connection strings, pagination, repository validation, service results, HTTP mapping and queue behaviour.
 
 ### FlowForge.IntegrationTests
 
-Covers service resolution, scoped registration, database operations, model metadata and configuration. In-memory HTTP tests cover middleware, controller responses and validation.
+Covers service resolution, scoped registration, database operations, model metadata and configuration. In-memory HTTP tests cover middleware, controller responses and validation. Background task tests cover client and server registration, retry settings and queue processing.
 
-Repository and transaction tests use in-memory SQLite. The SQL Server migration and constraint tests use isolated LocalDB databases, and the lock test uses a unique resource in LocalDB. Configuration, dependency injection and model tests do not require a live connection.
+Repository and transaction tests use in-memory SQLite. The migration, constraint and Hangfire tests use isolated SQL Server LocalDB databases. The lock test uses a unique resource in LocalDB. Configuration, dependency injection and model tests do not require a live connection.
 
 ## Application Flow
 
@@ -145,16 +141,17 @@ flowchart TD
     Context --> Database[(SQL Server)]
 ```
 
-Background processing will follow a separate execution flow.
+Background tasks use a separate execution flow.
 
 ```mermaid
 flowchart LR
-    A[Application] --> B[RabbitMQ]
-    B --> C[FlowForge.Worker]
-    C --> D[Job Handler]
+    A[API client] --> B[Infrastructure: BackgroundTaskQueue]
+    B --> C[(SQL Server)]
+    C --> D[FlowForge.Worker]
+    D --> E[Task handler]
 ```
 
-The API handles incoming requests. The Worker currently runs as a hosted service without executing jobs.
+The Worker can process a queued request after the API stops. The queue does not track workflow dependencies.
 
 ## Workflow Model
 
@@ -295,31 +292,25 @@ The workflow entity configurations define:
 
 Database connections, context registration, migrations and persistence operations belong to FlowForge.Data.
 
-Both hosts load local Development settings through FlowForge.Infrastructure and call `AddFlowForgeData()`. The scoped context reads the effective configuration when it is resolved. Neither host applies migrations on startup.
+Both hosts load local Development settings through FlowForge.Infrastructure and call `AddFlowForgeData()`. The scoped context reads the effective configuration when it is resolved. Neither host applies EF Core migrations on startup. Hangfire prepares its own schema in the same database.
 
-The [database infrastructure](development/003-database-infrastructure.md) milestone describes the connection settings, constraints and initial migration. The initial migration was applied to `FlowForgeDb`. All three application tables were confirmed and the model has no pending changes.
+The [database infrastructure](development/003-database-infrastructure.md) milestone describes the connection settings, constraints and initial migration. The initial migration defines the three workflow tables.
 
 ## Failure Handling
 
 FlowForge distinguishes between application, database and background execution failures.
 
-The API returns Problem Details for mapped failures. The [response and exception handling notes](development/006-api-responses-and-exception-handling.md) describe the HTTP mappings. Background execution policies are planned.
+The API returns Problem Details for mapped failures. The [response and exception handling notes](development/006-api-responses-and-exception-handling.md) describe the HTTP mappings. Hangfire retries failed tasks three times by default, then marks them as failed.
 
 | Failure | Handling |
 | --- | --- |
 | Expected application failure | `Result<T>` mapped to HTTP |
 | Unexpected exception | Global exception handling and logging |
 | Database operation failure | Transaction rollback |
-| Transient job failure | Retry with backoff |
-| Permanent job failure | Mark job as failed |
-| Repeated message failure | Dead-letter queue |
-| Worker crash | Recovery or requeue |
-| Duplicate message | Idempotency |
-| Database and message consistency | Transactional outbox |
+| Task exception | Retry after 10, 30 and 60 seconds by default |
+| Retries exhausted | Hangfire records a failed job |
 
-Dependent jobs only become ready when all their prerequisites complete successfully.
-
-Cancellation is tracked separately from failure.
+Workflow dependency checks and cancellation are separate from Hangfire retries.
 
 ## Project Dependencies
 
@@ -345,6 +336,7 @@ flowchart TD
     Worker --> Models
 
     Application --> Models
+    Infrastructure --> Data
     Data --> Models
     Infrastructure --> Models
 ```
@@ -352,25 +344,6 @@ flowchart TD
 FlowForge.Api and FlowForge.Worker act as composition roots. They configure the services and infrastructure required by their respective processes.
 
 Application projects do not depend on the API.
-
-## Current Implementation
-
-The current implementation includes:
-
-- Solution and project structure
-- Project references
-- ASP.NET Core API foundation
-- OpenAPI and Swagger configuration
-- Worker Service foundation
-- Workflow entities
-- Entity configurations
-- Shared local configuration and scoped SQL Server registration
-- Applied initial EF Core migration and database tests
-- Generic repositories, a scoped Unit of Work, transactions, application locks and pagination
-- Scoped service factory and in-memory workflow cycle detection
-- API response mapping, validation, correlation IDs and exception handling
-
-Workflow management, additional validation and background execution remain planned.
 
 ## Documentation
 
@@ -384,4 +357,5 @@ Workflow management, additional validation and background execution remain plann
 | [Repository and Unit of Work](development/004-repository-unit-of-work.md) | Repository behaviour, transaction scopes, locks and pagination |
 | [Workflow Graph Validation](development/005-workflow-graph-validation.md) | Kahn’s algorithm, circular dependencies and scoped service resolution |
 | [API Responses and Exception Handling](development/006-api-responses-and-exception-handling.md) | HTTP mapping, error responses and logging |
+| [Background Tasks](development/007-background-tasks.md) | Queue, Worker, SQL Server storage and retries |
 | [Changelog](development/CHANGELOG.md) | Development history |

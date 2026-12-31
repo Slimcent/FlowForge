@@ -1,5 +1,19 @@
 # FlowForge Changelog
 
+## 07 - Background Tasks
+
+### Added
+
+- Task contracts, a SQL Server-backed Hangfire queue and registration in Infrastructure.
+- Configurable retries and a Development-only dashboard.
+- [Background Tasks](007-background-tasks.md).
+
+### Changed
+
+- The API registers the client. Only the Worker runs the Hangfire server.
+
+---
+
 ## 06 - API Responses and Exception Handling
 
 ### Added

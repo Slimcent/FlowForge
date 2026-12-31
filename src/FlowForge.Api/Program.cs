@@ -1,7 +1,9 @@
 using FlowForge.Api.Middlewares;
 using FlowForge.Application.DependencyInjection;
+using FlowForge.Infrastructure.BackgroundTasks.Configuration;
 using FlowForge.Data.DependencyInjection;
 using FlowForge.Infrastructure.Extensions;
+using Hangfire;
 using NLog;
 
 namespace FlowForge.Api
@@ -18,6 +20,7 @@ namespace FlowForge.Api
 
             builder.Services.AddFlowForgeApplication();
             builder.Services.AddFlowForgeData();
+            builder.Services.AddBackgroundTaskClient(builder.Configuration);
 
             builder.Services.ConfigureLoggerService();
             builder.Services.ConfigureValidators();
@@ -45,6 +48,11 @@ namespace FlowForge.Api
             app.UseRouting();
 
             app.UseAuthorization();
+
+            if (app.Environment.IsDevelopment())
+            {
+                app.UseHangfireDashboard("/hangfire");
+            }
 
             app.MapControllers();
 

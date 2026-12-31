@@ -14,7 +14,7 @@ FlowForge follows a layered architecture with an ASP.NET Core Web API and an ind
 | `FlowForge.Application` | Application services, service interfaces and business logic |
 | `FlowForge.Data` | Database context, repositories, Unit of Work and migrations |
 | `FlowForge.Models` | Entities, entity configurations, requests, responses and shared models |
-| `FlowForge.Infrastructure` | Shared configuration and infrastructure integrations |
+| `FlowForge.Infrastructure` | Shared configuration, logging, task contracts and Hangfire registration |
 | `FlowForge.Worker` | Background processing host |
 
 Application services use constructor injection for their direct dependencies. A scoped Service Factory resolves other registered services when required.
@@ -41,10 +41,12 @@ flowchart TD
     Worker --> Models
 
     Application --> Models
+    Infrastructure --> Data
     Data --> Models
     Infrastructure --> Models
 
     Data --> Database[(SQL Server)]
+    Infrastructure -->|Hangfire| Database
 ```
 
 ### Class Diagram
@@ -91,6 +93,8 @@ classDiagram
 
     class FlowForgeDbContext
 
+    IBackgroundTaskQueue <|.. BackgroundTaskQueue
+    BackgroundTaskQueue --> IBackgroundJobClient : enqueues
     IServiceFactory <|.. ServiceFactory
     IWorkflowGraphService <|.. WorkflowGraphService
     IUnitOfWork <|.. UnitOfWork
@@ -209,9 +213,9 @@ Repositories within the same Unit of Work share a database context and participa
 
 ## Background Processing
 
-The background processing architecture separates workflow orchestration from job execution. Job handlers will encapsulate domain-specific operations, while the orchestration engine will manage dependencies, scheduling and execution.
+Both hosts use the queue in `FlowForge.Infrastructure`. The API registers the Hangfire client and exposes `/hangfire` only in Development. Only the Worker runs the server. Hangfire stores tasks in SQL Server, retries failures and records the final state.
 
-RabbitMQ is intended to support asynchronous communication between the application and independent workers. The execution design also accounts for retries, cancellation, idempotency and failure recovery.
+Workflow dependencies determine when a job is ready. Hangfire does not decide which jobs in a workflow can run together.
 
 ## Technology Stack
 
@@ -220,6 +224,7 @@ RabbitMQ is intended to support asynchronous communication between the applicati
 | C# / .NET 10 | Application development |
 | ASP.NET Core Web API | HTTP API |
 | .NET Worker Service | Background process hosting |
+| Hangfire | SQL Server job queue and retries |
 | Entity Framework Core | Data persistence |
 | SQL Server | Relational database |
 | OpenAPI / Swagger | API documentation |
@@ -236,6 +241,7 @@ FlowForge/
 │   ├── FlowForge.Application/
 │   ├── FlowForge.Data/
 │   ├── FlowForge.Infrastructure/
+│   │   └── BackgroundTasks/
 │   ├── FlowForge.Models/
 │   └── FlowForge.Worker/
 ├── tests/

@@ -1,4 +1,5 @@
 using FlowForge.Application.DependencyInjection;
+using FlowForge.Infrastructure.BackgroundTasks.Configuration;
 using FlowForge.Data.DependencyInjection;
 using FlowForge.Infrastructure.Extensions;
 
@@ -14,7 +15,7 @@ namespace FlowForge.Worker
             builder.Services.AddFlowForgeApplication();
             builder.Services.AddFlowForgeData();
 
-            builder.Services.AddHostedService<Worker>();
+            builder.Services.AddBackgroundTasks(builder.Configuration);
 
             IHost host = builder.Build();
             host.Run();

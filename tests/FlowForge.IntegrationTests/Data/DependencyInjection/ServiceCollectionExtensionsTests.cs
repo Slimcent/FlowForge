@@ -1,3 +1,4 @@
+using FlowForge.Infrastructure.BackgroundTasks.Configuration;
 using FlowForge.Data.Context;
 using FlowForge.Data.DependencyInjection;
 using FlowForge.Infrastructure.Extensions;
@@ -76,7 +77,9 @@ public class ServiceCollectionExtensionsTests
             builder.Services.AddFlowForgeData();
         }
 
-        worker.Services.AddHostedService<FlowForge.Worker.Worker>();
+        int hostedServices = worker.Services.Count(descriptor => descriptor.ServiceType == typeof(IHostedService));
+        worker.Services.AddBackgroundTasks(worker.Configuration);
+        Assert.Equal(hostedServices + 1, worker.Services.Count(descriptor => descriptor.ServiceType == typeof(IHostedService)));
         await using WebApplication application = api.Build();
         using IHost host = worker.Build();
         using IServiceScope apiScope = application.Services.CreateScope();
@@ -91,6 +94,5 @@ public class ServiceCollectionExtensionsTests
         Assert.Equal("reports", settings.InitialCatalog);
         Assert.True(settings.IntegratedSecurity);
         Assert.Equal(60, settings.ConnectTimeout);
-        Assert.IsType<FlowForge.Worker.Worker>(host.Services.GetRequiredService<IHostedService>());
     }
 }
